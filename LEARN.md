@@ -307,3 +307,267 @@ Neon প্রতিটি ব্রাঞ্চের জন্য দুটি
   neon checkout dev --create   # ফিচার ডেভেলপমেন্টের জন্য নতুন আইসোলেটেড ব্রাঞ্চ তৈরি করতে
   neon diff                    # প্যারেন্ট ব্রাঞ্চের সাথে স্কিমা ডিফ দেখতে
   ```
+
+---
+
+## মডিউল ৩: Production-Grade Security, Global Pipeline, Guards ও Standardized API Utils
+
+এই ধাপে আমরা প্রোডাকশন-গ্রেড NestJS অ্যাপ্লিকেশনের সবচেয়ে গুরুত্বপূর্ণ **Request Lifecycle Utilities** গুলো `src/common/` ফোল্ডারে ও `src/main.ts`-এ সেটআপ করেছি।
+
+### NestJS Request Lifecycle — কোনটা কখন চলে?
+
+একটি HTTP রিকোয়েস্ট সার্ভারে এলে ঠিক এই ক্রমে (order) প্রতিটি লেয়ার পার হয়:
+
+```text
+Client Request
+  │
+  ▼
+1. Middleware      → Helmet (Security Headers) → CookieParser → CORS
+  │
+  ▼
+2. Guards          → AuthGuard (JWT যাচাই) → RolesGuard (USER / ADMIN রোল চেক)
+  │
+  ▼
+3. Interceptors    → (রিকোয়েস্ট কন্ট্রোলারে যাওয়ার আগে)
+  │
+  ▼
+4. Pipes           → StandardSchemaValidationPipe (Zod দিয়ে DTO ভ্যালিডেশন)
+  │
+  ▼
+5. Controller/Svc  → আসল বিজনেস লজিক + Prisma / Realtime কুয়েরি
+  │
+  ▼
+6. Interceptors    → TransformInterceptor (রেসপন্সকে { success, statusCode, data, meta? } ফরম্যাটে র‍্যাপ)
+  │
+  ▼
+7. ExceptionFilter → HttpExceptionFilter (যেকোনো এরর হলে সুন্দর ও নিরাপদ JSON এরর রিটার্ন)
+  │
+  ▼
+Client Response
+```
+
+---
+
+### ১. Bootstrap Security, CORS, Global Prefix ও API Versioning (`src/main.ts`)
+
+1. **`app.use(helmet())` (HTTP Security Headers):**
+   - **কেন?** ডিফল্ট Express সার্ভারে `X-Powered-By: Express` হেডার লিক হয় এবং ক্লিকজ্যাকিং, XSS, MIME-sniffing অ্যাটাকের ঝুঁকি থাকে।
+   - **কীভাবে?** Helmet এক লাইনেই `X-Content-Type-Options: nosniff`, `X-Frame-Options`, `Strict-Transport-Security` ইত্যাদি ইন্ডাস্ট্রি-স্ট্যান্ডার্ড সিকিউরিটি হেডার যোগ করে।
+
+2. **`app.use(cookieParser())`:**
+   - **কেন?** ফ্রন্টএন্ডে JWT টোকেন `localStorage`-এ রাখলে XSS অ্যাটাকের ঝুঁকি থাকে। অনেক নিরাপদ উপায় হলো `HttpOnly` কুকিতে `accessToken` / `refreshToken` পাঠানো।
+   - **কীভাবে?** `cookieParser()` রিকোয়েস্টের `Cookie` হেডার পার্স করে `request.cookies` অবজেক্ট বানিয়ে দেয়, যা আমাদের `AuthGuard` সরাসরি পড়তে পারে।
+
+3. **`app.enableCors({ origin: corsOrigins, credentials: true, ... })`:**
+   - **কেন?** ব্রাউজার সিকিউরিটির কারণে ভিন্ন ডোমেইন/পোর্ট (যেমন `http://localhost:5173`) থেকে API কল করতে CORS অনুমোদন লাগে।
+   - **কীভাবে?** `.env`-এর `CORS_ORIGINS` (কমা দিয়ে একাধিক অরিজিন দেওয়া যায়) Zod দিয়ে অ্যারে বানিয়ে এখানে পাস করা হয়েছে। `credentials: true` থাকায় ব্রাউজার কুকি ও `Authorization` হেডার পাঠাতে পারে।
+
+4. **`app.setGlobalPrefix('api')` ও `app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })`:**
+   - **কেন?** ভবিষ্যতে যদি কোনো ব্রেকিং চেঞ্জ আনতে হয়, পুরোনো মোবাইল/ওয়েব অ্যাপ না ভেঙে `/api/v1/...`-এর পাশাপাশি `/api/v2/...` চালানো যাবে।
+   - **ফলাফল:** এখন সব রুট অটোমেটিক `/api/v1/...` হয়ে গেছে (যেমন `GET /api/v1/health`, `POST /api/v1/realtime/goals/live`)।
+
+---
+
+### ২. Global DI Registration (`src/common/common.module.ts`)
+
+**কেন `main.ts`-এ `app.useGlobalFilters(new HttpExceptionFilter())` না লিখে `APP_FILTER` / `APP_INTERCEPTOR` / `APP_PIPE` ব্যবহার করেছি?**
+- `new HttpExceptionFilter()` করে বানালে NestJS-এর **Dependency Injection (DI)** কাজ করে না—ফলে তার ভেতর `ConfigService` বা অন্য সার্ভিস ইনজেক্ট করা যায় না।
+- `CommonModule`-এ `{ provide: APP_FILTER, useClass: HttpExceptionFilter }` এবং `{ provide: APP_INTERCEPTOR, useClass: TransformInterceptor }` রেজিস্টার করায়:
+  1. NestJS নিজেই `ConfigService<EnvConfig, true>` ইনজেক্ট করে দেয়।
+  2. E2E টেস্টে (`AppModule` দিয়ে টেস্ট করলেও) গ্লোবাল ফিল্টার, ইন্টারসেপ্টর এবং পাইপ অটোমেটিক কাজ করে!
+- এর সাথে NestJS v12-এর **`StandardSchemaValidationPipe({ transform: true })`** (`APP_PIPE`) যুক্ত করা হয়েছে, যাতে সামনে যেকোনো কন্ট্রোলারে `@Body({ schema: myZodSchema })` লিখলেই অটো ভ্যালিডেশন হয়ে যায়।
+
+---
+
+### ৩. Standardized Response — `TransformInterceptor` ও Pagination Helper
+
+**ফাইল:** `src/common/interceptors/transform.interceptor.ts`, `src/common/utils/pagination.util.ts`, `src/common/interfaces/api-response.interface.ts`
+
+#### কেন ব্যবহার করা হয়েছে?
+ফ্রন্টএন্ড বা মোবাইল অ্যাপের ডেভেলপারদের জন্য সবচেয়ে স্বস্তির বিষয় হলো প্রতিটি API রেসপন্সের একই স্ট্রাকচার থাকা।
+
+- **সাধারণ রেসপন্স** (কন্ট্রোলার শুধু `{ id: '1', title: 'Learn NestJS' }` রিটার্ন করবে):
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "data": { "id": "1", "title": "Learn NestJS" }
+  }
+  ```
+- **প্যাজিনেটেড রেসপন্স** (সার্ভিস থেকে `createPaginatedResult(items, page, limit, total)` রিটার্ন করলে):
+  ```json
+  {
+    "success": true,
+    "statusCode": 200,
+    "data": [ ... ],
+    "meta": {
+      "page": 1,
+      "limit": 10,
+      "total": 25,
+      "totalPages": 3,
+      "hasNextPage": true,
+      "hasPreviousPage": false
+    }
+  }
+  ```
+
+---
+
+### ৪. Production-Safe Error Handling — `HttpExceptionFilter`
+
+**ফাইল:** `src/common/filters/http-exception.filter.ts`
+
+#### কী কী অ্যাডভান্সড সুবিধা রয়েছে?
+1. **Standard Error Format (`ApiErrorResponse`):**
+   ```json
+   {
+     "success": false,
+     "statusCode": 400,
+     "message": "Validation failed",
+     "errors": ["email must be valid"],
+     "timestamp": "2026-12-21T13:50:00.000Z",
+     "path": "/api/v1/auth/register"
+   }
+   ```
+2. **Prisma Error Mapping:**
+   - `P2002` (Duplicate unique value, যেমন একই ইমেইলে দ্বিতীয়বার রেজিস্ট্রেশন) → অটোমেটিক `409 Conflict`।
+   - `P2025` (Record not found) → অটোমেটিক `404 Not Found`।
+   - `P2003` / `P2014` (Foreign key / relation constraint error) → `400 Bad Request`।
+3. **Production Error Masking (Security):**
+   - `NODE_ENV=development`-এ ডিবাগ করার জন্য আসল এরর মেসেজ দেখায়।
+   - `NODE_ENV=production`-এ অপ্রত্যাশিত এররের বিস্তারিত শুধু সার্ভার লগে (`Logger`) রাখে, আর ক্লায়েন্টকে কেবল `"Internal server error"` পাঠায় যাতে ডেটাবেস স্ট্রাকচার বা সিক্রেট লিক না হয়।
+
+---
+
+### ৫. Authentication ও Role-Based Access Control (RBAC)
+
+**ফাইল:**
+- `src/common/guards/auth.guard.ts`
+- `src/common/guards/roles.guard.ts`
+- `src/common/decorators/roles.decorator.ts`
+- `src/common/decorators/public.decorator.ts`
+- `src/common/decorators/current-user.decorator.ts`
+- `src/common/interfaces/auth.interface.ts`
+
+#### কীভাবে কাজ করে?
+1. **`AuthGuard`:**
+   - প্রথমে `Reflector` দিয়ে দেখে রুটটিতে `@Public()` ডেকোরেটর আছে কিনা—থাকলে সরাসরি ঢুকতে দেয়।
+   - নাহলে `Authorization: Bearer <token>` হেডার অথবা `HttpOnly` কুকি (`accessToken` বা `token`) থেকে JWT টোকেন বের করে।
+   - `ConfigService`-এর `JWT_SECRET` দিয়ে ভেরিফাই করে `request.user`-এ টাইপ-সেফ `JwtPayload` (`sub`, `email`, `role`, `sessionId`) বসিয়ে দেয়।
+2. **`RolesGuard` + `@Roles(...)`:**
+   - `Reflector`-এর `getAllAndOverride` দিয়ে মেথড বা ক্লাস লেভেলের `@Roles(Role.ADMIN)` পড়ে নেয়।
+   - `Role` সরাসরি Prisma-এর জেনারেটেড `enum Role { USER, ADMIN }` থেকে টাইপ করা—তাই টাইপো হওয়ার কোনো সুযোগ নেই!
+   - রোল না মিললে `403 ForbiddenException` দেয়।
+3. **`@CurrentUser()` Parameter Decorator:**
+   - প্রতিটি কন্ট্রোলারে `@Req() req: AuthenticatedRequest` না লিখে সরাসরি ইউজার বা তার আইডি নেওয়া যায়।
+
+#### কন্ট্রোলারে ব্যবহারের উদাহরণ:
+```ts
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import {
+  AuthGuard,
+  CurrentUser,
+  Public,
+  Roles,
+  RolesGuard,
+  type JwtPayload,
+} from '../common/index.js';
+import { Role } from '../generated/prisma/client.js';
+
+@Controller('admin')
+@UseGuards(AuthGuard, RolesGuard)
+export class AdminController {
+  @Get('dashboard')
+  @Roles(Role.ADMIN)
+  getDashboard(@CurrentUser() admin: JwtPayload) {
+    return { adminId: admin.sub, role: admin.role };
+  }
+
+  @Get('public-stats')
+  @Public()
+  getPublicStats() {
+    return { activeUsers: 120 };
+  }
+}
+```
+
+---
+
+## মডিউল ৪: Express Middleware → NestJS Multi-Layer Security Guards (`x-api-key` + `x-api-access-token` + JWT)
+
+প্রোটেক্টেড রুটে কেবল JWT নয়, পাশাপাশি `x-api-key` ও `x-api-access-token` হেডার যাচাই করার জন্য Express-এর দুটি মিডলওয়্যারকে আধুনিক, প্রোডাকশন-গ্রেড NestJS Guard এবং Composed Decorator-এ রূপান্তর করা হয়েছে।
+
+**ফাইলসমূহ:**
+- `src/common/utils/crypto.util.ts`
+- `src/common/guards/api-key.guard.ts`
+- `src/common/guards/api-access-token.guard.ts`
+- `src/common/decorators/protected.decorator.ts`
+- `src/main.ts` (CORS `allowedHeaders`-এ `x-api-key` ও `x-api-access-token` যুক্ত)
+
+---
+
+### ১. কেন Express Middleware-এর বদলে NestJS Guard ব্যবহার করা হয়েছে?
+
+| বিষয় | Express Middleware | NestJS Guard (`CanActivate`) |
+|---|---|---|
+| **Route Metadata (`@Public`, `@Roles`)** | পাওয়া যায় না | `Reflector` ও `ExecutionContext` দিয়ে সহজেই পড়া যায় |
+| **Dependency Injection** | ম্যানুয়ালি config ইমপোর্ট করতে হয় | সরাসরি `ConfigService` ও `Reflector` ইনজেক্ট হয় |
+| **Error Handling** | `next(error)` লিখতে হয় | `throw new UnauthorizedException(...)` দিলেই `HttpExceptionFilter` ধরে নেয় |
+| **Per-Route / Per-Controller Control** | রাউটারে আলাদা করে বসাতে হয় | এক লাইনে `@Protected()` বা `@UseGuards(...)` দেওয়া যায় |
+
+---
+
+### ২. Timing Attack প্রতিরোধ — `crypto.timingSafeEqual` (`src/common/utils/crypto.util.ts`)
+
+সাধারণত `apiKey === expectedKey` দিয়ে তুলনা করলে JavaScript প্রথম যে অক্ষরটি অমিল পায় সেখানেই লুপ থামিয়ে দেয়। অ্যাডভান্সড অ্যাটাকাররা রেসপন্স টাইমের মাইক্রোসেকেন্ড পার্থক্য মেপে ধীরে ধীরে কী-টি অনুমান করে ফেলতে পারে (**Timing Side-Channel Attack**)।
+
+তাই আমরা `safeCompareStrings(provided, expected)` লিখেছি:
+```ts
+const providedDigest = createHash('sha256').update(provided).digest();
+const expectedDigest = createHash('sha256').update(expected).digest();
+return timingSafeEqual(providedDigest, expectedDigest);
+```
+দুটো স্ট্রিংকে প্রথমে SHA-256 হ্যাশ করে সমান ৩২-বাইট বাফার বানানো হয় এবং তারপর `timingSafeEqual` দিয়ে **constant-time** তুলনা করা হয়—ফলে কী-এর দৈর্ঘ্য বা অক্ষর কিছুই সময় দিয়ে বোঝা সম্ভব নয়।
+
+---
+
+### ৩. Guard Composition (`@Protected()`) ও Fast-Fail Execution Order
+
+প্রতিটি প্রোটেক্টেড রুটে বারবার ৪টি ডেকোরেটর না লিখে NestJS-এর `applyDecorators()` দিয়ে একটি কম্পোজড ডেকোরেটর **`@Protected(...roles)`** তৈরি করা হয়েছে:
+
+```ts
+// চেইন অর্ডার (Fast-Fail):
+// ১. ApiKeyGuard         → x-api-key চেক করে
+// ২. ApiAccessTokenGuard → x-api-access-token (raw বা "Bearer <token>") চেক করে
+// ৩. AuthGuard           → JWT (Bearer হেডার বা HttpOnly কুকি) ভেরিফাই করে
+// ৪. RolesGuard          → @Protected(Role.ADMIN) দেওয়া থাকলে রোল চেক করে
+```
+
+**কেন এই ক্রম (Order) গুরুত্বপূর্ণ?**
+প্রথমে হালকা হেডার চেক (`x-api-key`, `x-api-access-token`) চালানো হয়—এগুলো ভুল হলেই সাথে সাথে `401` দিয়ে রিকোয়েস্ট আটকে দেওয়া হয়, ফলে অযথা ভারী JWT ক্রিপ্টোগ্রাফিক ভেরিফিকেশন চালাতে হয় না।
+
+#### কন্ট্রোলারে ব্যবহারের উদাহরণ:
+```ts
+import { Controller, Get } from '@nestjs/common';
+import { CurrentUser, Protected, type JwtPayload } from '../common/index.js';
+import { Role } from '../generated/prisma/client.js';
+
+@Controller('goals')
+export class GoalsController {
+  // যেকোনো লগইন ইউজার (USER বা ADMIN) — x-api-key + x-api-access-token + JWT লাগবে
+  @Get()
+  @Protected()
+  getMyGoals(@CurrentUser('sub') userId: string) {
+    return { userId };
+  }
+
+  // কেবল ADMIN — x-api-key + x-api-access-token + JWT + ADMIN রোল লাগবে
+  @Get('admin/overview')
+  @Protected(Role.ADMIN)
+  getAdminOverview(@CurrentUser() admin: JwtPayload) {
+    return { adminId: admin.sub };
+  }
+}
+```
+
+> **CORS টিপস:** ব্রাউজার থেকে কাস্টম হেডার (`x-api-key`, `x-api-access-token`) পাঠালে ব্রাউজার আগে `OPTIONS` Preflight রিকোয়েস্ট পাঠায়। `src/main.ts`-এর `enableCors({ allowedHeaders: [...] })`-এ এই দুটি হেডার যুক্ত না থাকলে ব্রাউজার রিকোয়েস্ট ব্লক করে দেয়—তাই আমরা `main.ts`-এও এগুলো যুক্ত করে দিয়েছি।
