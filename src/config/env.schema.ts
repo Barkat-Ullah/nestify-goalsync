@@ -6,7 +6,8 @@ const postgresUrlSchema = z
   .refine(
     (url) => url.startsWith('postgres://') || url.startsWith('postgresql://'),
     {
-      message: 'Must be a valid PostgreSQL connection string (postgres:// or postgresql://)',
+      message:
+        'Must be a valid PostgreSQL connection string (postgres:// or postgresql://)',
     },
   );
 
@@ -15,6 +16,27 @@ export const envSchema = z.object({
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  CORS_ORIGINS: z
+    .string()
+    .default('http://localhost:3000,http://localhost:5173')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  API_KEY: z.string().min(16, 'API_KEY must be at least 16 characters long'),
+  API_ACCESS_TOKEN: z
+    .string()
+    .min(16, 'API_ACCESS_TOKEN must be at least 16 characters long'),
+  JWT_SECRET: z
+    .string()
+    .min(32, 'JWT_SECRET must be at least 32 characters long'),
+  JWT_EXPIRES_IN: z.string().min(1).default('15m'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(32, 'JWT_REFRESH_SECRET must be at least 32 characters long'),
+  JWT_REFRESH_EXPIRES_IN: z.string().min(1).default('7d'),
   DATABASE_URL: postgresUrlSchema,
   DATABASE_URL_UNPOOLED: postgresUrlSchema.optional(),
   NEON_REALTIME_URL: z

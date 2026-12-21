@@ -11,6 +11,14 @@ describe('PrismaService', () => {
         const values: EnvConfig = {
           NODE_ENV: 'test',
           PORT: 3000,
+          CORS_ORIGINS: ['http://localhost:3000'],
+          API_KEY: 'goalsync-test-api-key-1234567890',
+          API_ACCESS_TOKEN: 'goalsync-test-api-access-token-123456',
+          JWT_SECRET: 'a-very-strong-test-jwt-secret-with-at-least-32-chars',
+          JWT_EXPIRES_IN: '15m',
+          JWT_REFRESH_SECRET:
+            'another-strong-test-refresh-secret-at-least-32-chars',
+          JWT_REFRESH_EXPIRES_IN: '7d',
           DATABASE_URL:
             'postgresql://postgres:postgres@localhost:5432/goalsync_test?sslmode=require',
           NEON_REALTIME_URL: 'https://realtime.example.neon.tech',
@@ -37,6 +45,8 @@ describe('PrismaService', () => {
     expect(service.client).toBeDefined();
     expect(service.meeting).toBeDefined();
     expect(service.visionMission).toBeDefined();
+    expect(service.globalMyWhy).toBeDefined();
+    expect(service.globalAffirmation).toBeDefined();
     expect(service.conversation).toBeDefined();
     expect(service.subscriptionPlan).toBeDefined();
   });

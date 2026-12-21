@@ -12,6 +12,14 @@ describe('RealtimeService', () => {
         const values: EnvConfig = {
           NODE_ENV: 'test',
           PORT: 3000,
+          CORS_ORIGINS: ['http://localhost:3000'],
+          API_KEY: 'goalsync-test-api-key-1234567890',
+          API_ACCESS_TOKEN: 'goalsync-test-api-access-token-123456',
+          JWT_SECRET: 'a-very-strong-test-jwt-secret-with-at-least-32-chars',
+          JWT_EXPIRES_IN: '15m',
+          JWT_REFRESH_SECRET:
+            'another-strong-test-refresh-secret-at-least-32-chars',
+          JWT_REFRESH_EXPIRES_IN: '7d',
           DATABASE_URL:
             'postgresql://neondb_owner:secret@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require',
           NEON_REALTIME_URL: 'https://realtime.example.neon.tech',

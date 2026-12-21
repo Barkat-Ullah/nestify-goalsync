@@ -1,6 +1,10 @@
 import { envSchema } from './env.schema.js';
 
 const validBase = {
+  API_KEY: 'goalsync-test-api-key-1234567890',
+  API_ACCESS_TOKEN: 'goalsync-test-api-access-token-123456',
+  JWT_SECRET: 'a-very-strong-test-jwt-secret-with-at-least-32-chars',
+  JWT_REFRESH_SECRET: 'another-strong-test-refresh-secret-at-least-32-chars',
   DATABASE_URL:
     'postgresql://neondb_owner:secret@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require',
   NEON_REALTIME_URL: 'https://realtime.example.neon.tech',
@@ -8,21 +12,25 @@ const validBase = {
 };
 
 describe('envSchema', () => {
-  it('should parse valid Neon environment variables with defaults', () => {
+  it('should parse valid environment variables with defaults and CORS array', () => {
     const parsed = envSchema.parse(validBase);
 
     expect(parsed).toEqual({
       NODE_ENV: 'development',
       PORT: 3000,
+      CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:5173'],
+      JWT_EXPIRES_IN: '15m',
+      JWT_REFRESH_EXPIRES_IN: '7d',
       ...validBase,
     });
   });
 
-  it('should coerce PORT string to number and accept optional unpooled URL', () => {
+  it('should coerce PORT string, split CORS_ORIGINS, and accept optional unpooled URL', () => {
     const parsed = envSchema.parse({
       ...validBase,
       NODE_ENV: 'production',
       PORT: '8080',
+      CORS_ORIGINS: 'https://app.goalsync.io, https://admin.goalsync.io ',
       DATABASE_URL_UNPOOLED:
         'postgresql://neondb_owner:secret@ep-demo.us-east-2.aws.neon.tech/neondb?sslmode=require',
       NEON_BRANCH: 'production',
@@ -31,7 +39,20 @@ describe('envSchema', () => {
 
     expect(parsed.PORT).toBe(8080);
     expect(parsed.NODE_ENV).toBe('production');
+    expect(parsed.CORS_ORIGINS).toEqual([
+      'https://app.goalsync.io',
+      'https://admin.goalsync.io',
+    ]);
     expect(parsed.DATABASE_URL_UNPOOLED).toContain('ep-demo.us-east-2');
+  });
+
+  it('should reject weak JWT_SECRET shorter than 32 characters', () => {
+    const result = envSchema.safeParse({
+      ...validBase,
+      JWT_SECRET: 'short-secret',
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it('should reject non-PostgreSQL DATABASE_URL', () => {
@@ -45,8 +66,8 @@ describe('envSchema', () => {
 
   it('should reject missing NEON_REALTIME_SECRET', () => {
     const result = envSchema.safeParse({
-      DATABASE_URL: validBase.DATABASE_URL,
-      NEON_REALTIME_URL: validBase.NEON_REALTIME_URL,
+      ...validBase,
+      NEON_REALTIME_SECRET: '',
     });
 
     expect(result.success).toBe(false);
