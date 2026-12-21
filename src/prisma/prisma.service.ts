@@ -23,11 +23,18 @@ export class PrismaService
     const databaseUrl = configService.get('DATABASE_URL', { infer: true });
     const nodeEnv = configService.get('NODE_ENV', { infer: true });
 
+    // Neon URLs include sslmode=require; upgrading to verify-full keeps TLS
+    // verification strict while avoiding node-postgres deprecation warnings.
+    const normalizedConnectionString = databaseUrl.replace(
+      'sslmode=require',
+      'sslmode=verify-full',
+    );
+
     const pool = new Pool({
-      connectionString: databaseUrl,
+      connectionString: normalizedConnectionString,
       max: 10,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 10_000,
     });
 
     const adapter = new PrismaPg(pool, {
@@ -50,13 +57,13 @@ export class PrismaService
 
   async onModuleInit(): Promise<void> {
     await this.$connect();
-    this.logger.log('Connected to PostgreSQL database');
+    this.logger.log('Connected to Neon Lakebase Postgres');
   }
 
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
     await this.pool.end();
-    this.logger.log('Disconnected from PostgreSQL database');
+    this.logger.log('Disconnected from Neon Lakebase Postgres');
   }
 
   async isHealthy(): Promise<boolean> {

@@ -1,20 +1,40 @@
 import { z } from 'zod';
 
+const postgresUrlSchema = z
+  .string()
+  .min(1)
+  .refine(
+    (url) => url.startsWith('postgres://') || url.startsWith('postgresql://'),
+    {
+      message: 'Must be a valid PostgreSQL connection string (postgres:// or postgresql://)',
+    },
+  );
+
 export const envSchema = z.object({
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-  DATABASE_URL: z
+  DATABASE_URL: postgresUrlSchema,
+  DATABASE_URL_UNPOOLED: postgresUrlSchema.optional(),
+  NEON_REALTIME_URL: z
     .string()
-    .min(1, 'DATABASE_URL is required')
+    .url('NEON_REALTIME_URL must be a valid URL')
     .refine(
-      (url) => url.startsWith('postgres://') || url.startsWith('postgresql://'),
+      (url) =>
+        url.startsWith('https://') ||
+        url.startsWith('http://') ||
+        url.startsWith('wss://') ||
+        url.startsWith('ws://'),
       {
-        message:
-          'DATABASE_URL must start with postgres:// or postgresql://',
+        message: 'NEON_REALTIME_URL must use http(s):// or ws(s)://',
       },
     ),
+  NEON_REALTIME_SECRET: z
+    .string()
+    .min(1, 'NEON_REALTIME_SECRET is required'),
+  NEON_BRANCH: z.string().optional(),
+  NEON_BRANCH_ID: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -12,7 +12,9 @@ describe('PrismaService', () => {
           NODE_ENV: 'test',
           PORT: 3000,
           DATABASE_URL:
-            'postgresql://postgres:postgres@localhost:5432/goalsync_test?schema=public',
+            'postgresql://postgres:postgres@localhost:5432/goalsync_test?sslmode=require',
+          NEON_REALTIME_URL: 'https://realtime.example.neon.tech',
+          NEON_REALTIME_SECRET: 'test-realtime-secret',
         };
         return values[key];
       }),
@@ -23,7 +25,9 @@ describe('PrismaService', () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    await (service as unknown as { pool: { end: () => Promise<void> } }).pool.end();
+    await (
+      service as unknown as { pool: { end: () => Promise<void> } }
+    ).pool.end();
   });
 
   it('should be defined with expected Prisma model delegates', () => {

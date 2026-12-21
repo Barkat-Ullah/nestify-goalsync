@@ -1,6 +1,8 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { PrismaService } from './prisma/prisma.service.js';
+import { RealtimeService } from './realtime/realtime.service.js';
 
 describe('AppController', () => {
   let appController: AppController;
@@ -8,7 +10,20 @@ describe('AppController', () => {
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
       controllers: [AppController],
-      providers: [AppService],
+      providers: [
+        AppService,
+        {
+          provide: PrismaService,
+          useValue: { isHealthy: vi.fn().mockResolvedValue(true) },
+        },
+        {
+          provide: RealtimeService,
+          useValue: {
+            isHealthy: vi.fn().mockResolvedValue(true),
+            getDatabaseName: vi.fn().mockReturnValue('neondb'),
+          },
+        },
+      ],
     }).compile();
 
     appController = app.get<AppController>(AppController);
@@ -17,6 +32,19 @@ describe('AppController', () => {
   describe('root', () => {
     it('should return "Hello World!"', () => {
       expect(appController.getHello()).toBe('Hello World!');
+    });
+  });
+
+  describe('health', () => {
+    it('should report postgres and realtime status', async () => {
+      await expect(appController.getHealth()).resolves.toEqual({
+        status: 'ok',
+        services: {
+          postgres: 'up',
+          realtime: 'up',
+        },
+        database: 'neondb',
+      });
     });
   });
 });
