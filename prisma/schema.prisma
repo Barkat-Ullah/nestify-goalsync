@@ -155,6 +155,8 @@ model User {
   sessions                 UserSession[]
   otpVerifications         OtpVerification[]
   visionMission            VisionMission?
+  globalMyWhys             GlobalMyWhy[]
+  globalAffirmations       GlobalAffirmation[]
   goals                    Goal[]
   goalCheckIns             GoalCheckIn[]
   clients                  Client[]
@@ -227,6 +229,32 @@ model VisionMission {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("vision_missions")
+}
+
+model GlobalMyWhy {
+  id        String   @id @default(uuid()) @db.Uuid
+  text      String
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("my_why")
+}
+
+model GlobalAffirmation {
+  id        String   @id @default(uuid()) @db.Uuid
+  text      String
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("affirmation")
 }
 
 // ============================================================================
