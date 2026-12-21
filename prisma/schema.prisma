@@ -1,0 +1,533 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  BLOCKED
+}
+
+enum OtpPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum GoalType {
+  SHORT_TERM
+  LONG_TERM
+}
+
+enum GoalCategory {
+  CAREER
+  HEALTH
+  FINANCE
+  RELATIONSHIPS
+  LEARNING
+  CUSTOM
+}
+
+enum GoalStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+  PROSPECT
+  CONVERTED
+}
+
+enum MeetingType {
+  IN_PERSON
+  VIDEO_CALL
+  PHONE_CALL
+  EMAIL
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+}
+
+enum ParticipantRole {
+  MEMBER
+  ADMIN
+}
+
+enum MessageMediaType {
+  NONE
+  IMAGE
+  FILE
+}
+
+enum SubscriptionTier {
+  BASIC
+  PRO
+  ELITE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum NotificationType {
+  NEW_FOLLOWER
+  MEETING_REMINDER
+  GOAL_DEADLINE
+  NEW_MESSAGE
+  GROUP_ACTIVITY
+  TRIAL_EXPIRY_WARNING
+  SYSTEM
+}
+
+// ============================================================================
+// AUTH & USER MANAGEMENT
+// ============================================================================
+
+model User {
+  id                  String     @id @default(uuid()) @db.Uuid
+  email               String     @unique
+  passwordHash        String     @map("password_hash")
+  fullName            String     @map("full_name")
+  bio                 String?
+  industry            String?
+  avatarUrl           String?    @map("avatar_url")
+  coverImageUrl       String?    @map("cover_image_url")
+  role                Role       @default(USER)
+  status              UserStatus @default(ACTIVE)
+  isEmailVerified     Boolean    @default(false) @map("is_email_verified")
+  onboardingCompleted Boolean    @default(false) @map("onboarding_completed")
+  fcmToken            String?    @map("fcm_token")
+
+  // Free 3-month trial tracking
+  trialStartsAt DateTime  @default(now()) @map("trial_starts_at")
+  trialEndsAt   DateTime  @map("trial_ends_at")
+
+  // Streak & presence tracking
+  currentStreak   Int       @default(0) @map("current_streak")
+  longestStreak   Int       @default(0) @map("longest_streak")
+  lastCheckInDate DateTime? @map("last_check_in_date") @db.Date
+  isOnline        Boolean   @default(false) @map("is_online")
+  lastSeenAt      DateTime? @map("last_seen_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  sessions                 UserSession[]
+  otpVerifications         OtpVerification[]
+  visionMission            VisionMission?
+  goals                    Goal[]
+  goalCheckIns             GoalCheckIn[]
+  clients                  Client[]
+  meetings                 Meeting[]
+  dailyProgress            DailyProgress[]
+  followers                Follow[]                  @relation("UserFollowers")
+  following                Follow[]                  @relation("UserFollowing")
+  createdConversations     Conversation[]            @relation("ConversationCreator")
+  conversationParticipants ConversationParticipant[]
+  sentMessages             Message[]
+  subscription             UserSubscription?
+  payments                 PaymentHistory[]
+  notifications            Notification[]
+
+  @@index([role])
+  @@index([status])
+  @@index([trialEndsAt])
+  @@map("users")
+}
+
+model UserSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  deviceName       String?   @map("device_name")
+  deviceType       String?   @map("device_type")
+  ipAddress        String?   @map("ip_address")
+  userAgent        String?   @map("user_agent")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("user_sessions")
+}
+
+model OtpVerification {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String     @map("user_id") @db.Uuid
+  email      String
+  codeHash   String     @map("code_hash")
+  purpose    OtpPurpose
+  expiresAt  DateTime   @map("expires_at")
+  consumedAt DateTime?  @map("consumed_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([email, purpose])
+  @@map("otp_verifications")
+}
+
+// ============================================================================
+// VISION & MISSION BOARD
+// ============================================================================
+
+model VisionMission {
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @unique @map("user_id") @db.Uuid
+  visionStatement    String   @map("vision_statement")
+  missionStatement   String   @map("mission_statement")
+  inspirationalQuote String?  @map("inspirational_quote")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("vision_missions")
+}
+
+// ============================================================================
+// GOAL MANAGEMENT
+// ============================================================================
+
+model Goal {
+  id                 String       @id @default(uuid()) @db.Uuid
+  userId             String       @map("user_id") @db.Uuid
+  title              String
+  description        String?
+  type               GoalType     @default(SHORT_TERM)
+  category           GoalCategory @default(CAREER)
+  customCategory     String?      @map("custom_category")
+  status             GoalStatus   @default(NOT_STARTED)
+  targetDate         DateTime?    @map("target_date") @db.Date
+  progressPercentage Int          @default(0) @map("progress_percentage")
+  isPublic           Boolean      @default(false) @map("is_public")
+  alignedToVision    Boolean      @default(true) @map("aligned_to_vision")
+  completedAt        DateTime?    @map("completed_at")
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones GoalMilestone[]
+  checkIns   GoalCheckIn[]
+
+  @@index([userId, status])
+  @@index([userId, category])
+  @@index([targetDate])
+  @@map("goals")
+}
+
+model GoalMilestone {
+  id          String    @id @default(uuid()) @db.Uuid
+  goalId      String    @map("goal_id") @db.Uuid
+  title       String
+  isCompleted Boolean   @default(false) @map("is_completed")
+  dueDate     DateTime? @map("due_date") @db.Date
+  completedAt DateTime? @map("completed_at")
+  sortOrder   Int       @default(0) @map("sort_order")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+  @@map("goal_milestones")
+}
+
+// ============================================================================
+// CLIENT DETAIL MANAGEMENT & DAILY MEETING LOG
+// ============================================================================
+
+model Client {
+  id        String       @id @default(uuid()) @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  fullName  String       @map("full_name")
+  email     String?
+  phone     String?
+  company   String?
+  notes     String?
+  tags      String[]     @default([])
+  status    ClientStatus @default(PROSPECT)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  meetings Meeting[]
+
+  @@index([userId, status])
+  @@index([userId, fullName])
+  @@map("clients")
+}
+
+model Meeting {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @map("user_id") @db.Uuid
+  clientId        String        @map("client_id") @db.Uuid
+  title           String
+  scheduledAt     DateTime      @map("scheduled_at")
+  durationMinutes Int           @default(30) @map("duration_minutes")
+  type            MeetingType   @default(VIDEO_CALL)
+  status          MeetingStatus @default(SCHEDULED)
+  agenda          String?
+  outcome         String?
+  actionItems     String[]      @default([]) @map("action_items")
+  followUpNotes   String?       @map("follow_up_notes")
+  reminderSent    Boolean       @default(false) @map("reminder_sent")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([userId, scheduledAt])
+  @@index([clientId, scheduledAt])
+  @@index([status, scheduledAt])
+  @@map("meetings")
+}
+
+// ============================================================================
+// DAILY PROGRESS TRACKER
+// ============================================================================
+
+model DailyProgress {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  date              DateTime @db.Date
+  goalsWorkedOn     Int      @default(0) @map("goals_worked_on")
+  meetingsLogged    Int      @default(0) @map("meetings_logged")
+  tasksCompleted    Int      @default(0) @map("tasks_completed")
+  tasksTotal        Int      @default(0) @map("tasks_total")
+  productivityScore Int      @default(0) @map("productivity_score")
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId, date])
+  @@map("daily_progress")
+}
+
+model GoalCheckIn {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @map("user_id") @db.Uuid
+  goalId        String   @map("goal_id") @db.Uuid
+  date          DateTime @db.Date
+  progressDelta Int      @default(0) @map("progress_delta")
+  note          String?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal Goal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+
+  @@unique([goalId, date])
+  @@index([userId, date])
+  @@map("goal_check_ins")
+}
+
+// ============================================================================
+// SOCIAL FOLLOW & FOLLOWING SYSTEM
+// ============================================================================
+
+model Follow {
+  id          String   @id @default(uuid()) @db.Uuid
+  followerId  String   @map("follower_id") @db.Uuid
+  followingId String   @map("following_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+  @@map("follows")
+}
+
+// ============================================================================
+// REAL-TIME MESSAGING (DIRECT & GROUP)
+// ============================================================================
+
+model Conversation {
+  id            String           @id @default(uuid()) @db.Uuid
+  type          ConversationType @default(DIRECT)
+  name          String?
+  description   String?
+  coverImageUrl String?          @map("cover_image_url")
+  createdById   String?          @map("created_by_id") @db.Uuid
+  lastMessageAt DateTime?        @map("last_message_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  createdBy    User?                     @relation("ConversationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  participants ConversationParticipant[]
+  messages     Message[]
+
+  @@index([type, lastMessageAt])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id             String          @id @default(uuid()) @db.Uuid
+  conversationId String          @map("conversation_id") @db.Uuid
+  userId         String          @map("user_id") @db.Uuid
+  role           ParticipantRole @default(MEMBER)
+  joinedAt       DateTime        @default(now()) @map("joined_at")
+  lastReadAt     DateTime?       @map("last_read_at")
+  leftAt         DateTime?       @map("left_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("conversation_participants")
+}
+
+model Message {
+  id             String           @id @default(uuid()) @db.Uuid
+  conversationId String           @map("conversation_id") @db.Uuid
+  senderId       String           @map("sender_id") @db.Uuid
+  content        String?
+  mediaUrl       String?          @map("media_url")
+  mediaType      MessageMediaType @default(NONE) @map("media_type")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+  deletedAt      DateTime?        @map("deleted_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([senderId])
+  @@map("messages")
+}
+
+// ============================================================================
+// SUBSCRIPTION & BILLING (STRIPE)
+// ============================================================================
+
+model SubscriptionPlan {
+  id            String           @id @default(uuid()) @db.Uuid
+  name          String
+  tier          SubscriptionTier @unique
+  description   String?
+  priceCents    Int              @map("price_cents")
+  currency      String           @default("USD")
+  interval      String           @default("month")
+  stripePriceId String?          @unique @map("stripe_price_id")
+  features      Json             @default("[]")
+  maxClients    Int?             @map("max_clients")
+  isActive      Boolean          @default(true) @map("is_active")
+  createdAt     DateTime         @default(now()) @map("created_at")
+  updatedAt     DateTime         @updatedAt @map("updated_at")
+
+  subscriptions UserSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model UserSubscription {
+  id                   String             @id @default(uuid()) @db.Uuid
+  userId               String             @unique @map("user_id") @db.Uuid
+  planId               String?            @map("plan_id") @db.Uuid
+  status               SubscriptionStatus @default(TRIALING)
+  stripeCustomerId     String?            @unique @map("stripe_customer_id")
+  stripeSubscriptionId String?            @unique @map("stripe_subscription_id")
+  currentPeriodStart   DateTime?          @map("current_period_start")
+  currentPeriodEnd     DateTime?          @map("current_period_end")
+  cancelAtPeriodEnd    Boolean            @default(false) @map("cancel_at_period_end")
+  createdAt            DateTime           @default(now()) @map("created_at")
+  updatedAt            DateTime           @updatedAt @map("updated_at")
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  payments PaymentHistory[]
+
+  @@index([status, currentPeriodEnd])
+  @@map("user_subscriptions")
+}
+
+model PaymentHistory {
+  id                    String        @id @default(uuid()) @db.Uuid
+  userId                String        @map("user_id") @db.Uuid
+  subscriptionId        String?       @map("subscription_id") @db.Uuid
+  amountCents           Int           @map("amount_cents")
+  currency              String        @default("USD")
+  status                PaymentStatus @default(PENDING)
+  stripePaymentIntentId String?       @unique @map("stripe_payment_intent_id")
+  stripeInvoiceId       String?       @map("stripe_invoice_id")
+  paidAt                DateTime?     @map("paid_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subscription UserSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@map("payment_history")
+}
+
+// ============================================================================
+// NOTIFICATIONS
+// ============================================================================
+
+model Notification {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  readAt    DateTime?        @map("read_at")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
