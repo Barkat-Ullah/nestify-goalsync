@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c4e912-3d58-4a61-9f8e-4c1b7d8e2026",
     "name": "GoalShare Backend API (v1)",
-    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n- Vision Board & Mission (Cloudinary Image Upload CRUD + Vision/Mission Statement CRUD)\n- Test (Authenticated Read + Admin Write CRUD)\n- Global My Why (Owner-scoped CRUD + /my)\n- Global Affirmation (Owner-scoped CRUD + /my)\n- Goal & Milestones (CRUD, Status, Break Timer, Start/End Day, Summary, Milestones, Goal Clients)\n- Client (CRUD, Goal Clients, Session Time Spent Timer, Status)\n- Meeting (Client Meeting Logs, Client Filter, Status & Outcome)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
+    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n- Vision Board & Mission (Cloudinary Image Upload CRUD + Vision/Mission Statement CRUD)\n- Test (Authenticated Read + Admin Write CRUD)\n- Global My Why (Owner-scoped CRUD + /my)\n- Global Affirmation (Owner-scoped CRUD + /my)\n- Goal & Milestones (CRUD, Status, Break Timer, Start/End Day, Summary, Milestones, Goal Clients)\n- Client (CRUD, Goal Clients, Session Time Spent Timer, Status)\n- Meeting (Client Meeting Logs, Client Filter, Status & Outcome)\n- Daily Progress & Analytics (DailyProgress, GoalCheckIn, Streak, Heatmap, Reports & Analytics Dashboard)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -98,6 +98,16 @@
     },
     {
       "key": "meetingId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "dailyProgressId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "goalCheckInId",
       "value": "",
       "type": "string"
     }
@@ -2796,6 +2806,322 @@
               "path": ["api", "v1", "meeting", "{{meetingId}}"]
             },
             "description": "Deletes a meeting owned by the authenticated user (or ADMIN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "12. Daily Progress & Analytics",
+      "description": "Daily progress tracking, Goal check-ins with streak updates, habit heatmap, and Reports & Analytics dashboard (`@Protected()`).",
+      "item": [
+        {
+          "name": "Log / Upsert Daily Progress",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('dailyProgressId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-12-30\",\n  \"goalsWorkedOn\": 3,\n  \"meetingsLogged\": 2,\n  \"tasksCompleted\": 8,\n  \"tasksTotal\": 10,\n  \"notes\": \"Completed 8 out of 10 scheduled client tasks.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress"]
+            },
+            "description": "Creates or updates DailyProgress for `(user.sub, date)`, calculates `productivityScore`, updates user streak, and auto-saves `dailyProgressId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Reports & Analytics Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/analytics?activityPeriod=today&activityLimit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "analytics"],
+              "query": [
+                { "key": "activityPeriod", "value": "today", "description": "today | week | month" },
+                { "key": "activityLimit", "value": "10" }
+              ]
+            },
+            "description": "Returns the complete Reports & Analytics screen payload (top KPIs, 7-day Goal Completion Trend, Progress Distribution by frequency, 4-week Target vs Completed, monthly KPIs, streak, and Recent Activity)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Weekly / Monthly Progress Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/summary?period=weekly",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "summary"],
+              "query": [
+                { "key": "period", "value": "weekly", "description": "weekly | monthly" },
+                { "key": "from", "value": "2026-12-01", "disabled": true },
+                { "key": "to", "value": "2026-12-30", "disabled": true }
+              ]
+            },
+            "description": "Aggregates DailyProgress over a weekly or monthly window including most active day and streak."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Consistency Heatmap",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/heatmap?days=90",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "heatmap"],
+              "query": [
+                { "key": "days", "value": "90" },
+                { "key": "year", "value": "2026", "disabled": true }
+              ]
+            },
+            "description": "Returns per-day activity intensity (`0..4`) for habit consistency heatmap."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Recent Activity Feed",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/recent-activity?period=today&limit=15",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "recent-activity"],
+              "query": [
+                { "key": "period", "value": "today", "description": "today | week | month" },
+                { "key": "limit", "value": "15" }
+              ]
+            },
+            "description": "Returns chronological activity items (check-ins, completed client sessions, completed goals, meetings)."
+          },
+          "response": []
+        },
+        {
+          "name": "Log / Upsert Goal Check-In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.checkIn?.id) {",
+                  "  pm.collectionVariables.set('goalCheckInId', json.data.checkIn.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goalId\": \"{{goalId}}\",\n  \"date\": \"2026-12-30\",\n  \"progressDelta\": 25,\n  \"note\": \"Finished 2 client follow-ups.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/check-ins",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "check-ins"]
+            },
+            "description": "Logs/updates a daily GoalCheckIn, applies net `progressDelta` to the Goal, ensures DailyProgress exists, updates streak, and auto-saves `goalCheckInId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Goal Check-Ins",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/check-ins?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "check-ins"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "goalId", "value": "{{goalId}}", "disabled": true },
+                { "key": "date", "value": "2026-12-30", "disabled": true },
+                { "key": "from", "value": "2026-12-01", "disabled": true },
+                { "key": "to", "value": "2026-12-31", "disabled": true }
+              ]
+            },
+            "description": "Lists GoalCheckIn records with optional goalId and date filters."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Goal Check-In",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/check-ins/{{goalCheckInId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "check-ins", "{{goalCheckInId}}"]
+            },
+            "description": "Deletes an owned GoalCheckIn and reverses its `progressDelta` on the parent Goal."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Daily Progress History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/my?page=1&limit=30",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "my"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "30" },
+                { "key": "from", "value": "2026-12-01", "disabled": true },
+                { "key": "to", "value": "2026-12-31", "disabled": true },
+                { "key": "sortBy", "value": "date", "disabled": true },
+                { "key": "sortOrder", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Always returns only the authenticated user's DailyProgress history."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Daily Progress (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress?page=1&limit=30",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress"]
+            },
+            "description": "Non-admins see only own DailyProgress rows; ADMIN sees all."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Daily Progress by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/{{dailyProgressId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "{{dailyProgressId}}"]
+            },
+            "description": "Retrieves a single DailyProgress record by UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Daily Progress",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tasksCompleted\": 9,\n  \"tasksTotal\": 10,\n  \"notes\": \"Updated daily reflection notes.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/{{dailyProgressId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "{{dailyProgressId}}"]
+            },
+            "description": "Updates a DailyProgress entry and recalculates `productivityScore`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Daily Progress",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/daily-progress/{{dailyProgressId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "daily-progress", "{{dailyProgressId}}"]
+            },
+            "description": "Deletes a DailyProgress record owned by the authenticated user (or ADMIN)."
           },
           "response": []
         }

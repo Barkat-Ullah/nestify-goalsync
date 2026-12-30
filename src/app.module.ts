@@ -18,6 +18,7 @@ import { GlobalAffirmationModule } from './modules/global-affirmation/global-aff
 import { ClientModule } from './modules/client/client.module.js';
 import { MeetingModule } from './modules/meeting/meeting.module.js';
 import { GoalModule } from './modules/goal/goal.module.js';
+import { DailyProgressModule } from './modules/daily-progress/daily-progress.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { GoalModule } from './modules/goal/goal.module.js';
     ClientModule,
     MeetingModule,
     GoalModule,
+    DailyProgressModule,
   ],
   controllers: [AppController],
   providers: [AppService],

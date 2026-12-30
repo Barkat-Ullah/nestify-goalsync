@@ -43,5 +43,6 @@ Import [`GoalShare-API.postman_collection.json`](./GoalShare-API.postman_collect
 - `09. Goal & Milestones` — 18 endpoints (Goal CRUD, Mission summary, status, break timer, start/end day, nested milestones CRUD/toggle, and nested goal clients; `@Protected()`)
 - `10. Client` — 9 endpoints (Client CRUD, `/my`, `/goal/:goalId`, session `time-spent` timer, `status` with Goal progress sync; `@Protected()`)
 - `11. Meeting` — 8 endpoints (Client meeting logs, `/my`, `/client/:clientId`, `status` + outcome/action items; `@Protected()`)
+- `12. Daily Progress & Analytics` — 13 endpoints (DailyProgress upsert/CRUD, GoalCheckIn upsert/list/delete, user streak sync, weekly/monthly summary, consistency heatmap, recent activity, and Reports & Analytics dashboard; `@Protected()`)
 
 > Every time a new NestJS module is added under `src/modules/`, update `docs/GoalShare-API.postman_collection.json` and this file.
