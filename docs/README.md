@@ -44,5 +44,6 @@ Import [`GoalShare-API.postman_collection.json`](./GoalShare-API.postman_collect
 - `10. Client` — 9 endpoints (Client CRUD, `/my`, `/goal/:goalId`, session `time-spent` timer, `status` with Goal progress sync; `@Protected()`)
 - `11. Meeting` — 8 endpoints (Client meeting logs, `/my`, `/client/:clientId`, `status` + outcome/action items; `@Protected()`)
 - `12. Daily Progress & Analytics` — 13 endpoints (DailyProgress upsert/CRUD, GoalCheckIn upsert/list/delete, user streak sync, weekly/monthly summary, consistency heatmap, recent activity, and Reports & Analytics dashboard; `@Protected()`)
+- `13. Subscription & Billing (Stripe)` — 11 endpoints (Admin plan create/update/soft-delete synced with Stripe Products & Prices, public catalog browsing, frontend `paymentMethodId` subscription checkout & upgrades, trial/subscription summary, period-end/immediate cancellation, payment history, publishable config, and `@Public()` signed Stripe webhook handler)
 
 > Every time a new NestJS module is added under `src/modules/`, update `docs/GoalShare-API.postman_collection.json` and this file.

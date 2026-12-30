@@ -77,6 +77,21 @@ export const envSchema = z.object({
   CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
   CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
   CLOUDINARY_URL: z.string().trim().min(1).optional(),
+  STRIPE_PUBLISHED_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === '' ? undefined : value))
+    .optional(),
+  STRIPE_SECRET_KEY: z
+    .string()
+    .trim()
+    .transform((value) => (value === '' ? undefined : value))
+    .optional(),
+  STRIPE_WEBHOOK: z
+    .string()
+    .trim()
+    .transform((value) => (value === '' ? undefined : value))
+    .optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

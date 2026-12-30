@@ -79,4 +79,17 @@ describe('envSchema', () => {
 
     expect(result.success).toBe(false);
   });
+
+  it('should normalize empty optional Stripe keys to undefined and trim non-empty ones', () => {
+    const parsed = envSchema.parse({
+      ...validBase,
+      STRIPE_PUBLISHED_KEY: ' pk_test_123 ',
+      STRIPE_SECRET_KEY: ' sk_test_123 ',
+      STRIPE_WEBHOOK: '',
+    });
+
+    expect(parsed.STRIPE_PUBLISHED_KEY).toBe('pk_test_123');
+    expect(parsed.STRIPE_SECRET_KEY).toBe('sk_test_123');
+    expect(parsed.STRIPE_WEBHOOK).toBeUndefined();
+  });
 });

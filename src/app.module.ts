@@ -19,6 +19,7 @@ import { ClientModule } from './modules/client/client.module.js';
 import { MeetingModule } from './modules/meeting/meeting.module.js';
 import { GoalModule } from './modules/goal/goal.module.js';
 import { DailyProgressModule } from './modules/daily-progress/daily-progress.module.js';
+import { SubscriptionModule } from './modules/subscription/subscription.module.js';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { DailyProgressModule } from './modules/daily-progress/daily-progress.mod
     MeetingModule,
     GoalModule,
     DailyProgressModule,
+    SubscriptionModule,
   ],
   controllers: [AppController],
   providers: [AppService],

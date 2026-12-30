@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c4e912-3d58-4a61-9f8e-4c1b7d8e2026",
     "name": "GoalShare Backend API (v1)",
-    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n- Vision Board & Mission (Cloudinary Image Upload CRUD + Vision/Mission Statement CRUD)\n- Test (Authenticated Read + Admin Write CRUD)\n- Global My Why (Owner-scoped CRUD + /my)\n- Global Affirmation (Owner-scoped CRUD + /my)\n- Goal & Milestones (CRUD, Status, Break Timer, Start/End Day, Summary, Milestones, Goal Clients)\n- Client (CRUD, Goal Clients, Session Time Spent Timer, Status)\n- Meeting (Client Meeting Logs, Client Filter, Status & Outcome)\n- Daily Progress & Analytics (DailyProgress, GoalCheckIn, Streak, Heatmap, Reports & Analytics Dashboard)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
+    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n- Vision Board & Mission (Cloudinary Image Upload CRUD + Vision/Mission Statement CRUD)\n- Test (Authenticated Read + Admin Write CRUD)\n- Global My Why (Owner-scoped CRUD + /my)\n- Global Affirmation (Owner-scoped CRUD + /my)\n- Goal & Milestones (CRUD, Status, Break Timer, Start/End Day, Summary, Milestones, Goal Clients)\n- Client (CRUD, Goal Clients, Session Time Spent Timer, Status)\n- Meeting (Client Meeting Logs, Client Filter, Status & Outcome)\n- Daily Progress & Analytics (DailyProgress, GoalCheckIn, Streak, Heatmap, Reports & Analytics Dashboard)\n- Subscription & Billing (Stripe Plans CRUD + Soft Delete/Archive, Frontend PaymentMethod Checkout, User Subscription & Trial Summary, Cancel Subscription, Payment History, Stripe Webhook)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -109,6 +109,21 @@
     {
       "key": "goalCheckInId",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "subscriptionPlanId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userSubscriptionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "paymentMethodId",
+      "value": "pm_card_visa",
       "type": "string"
     }
   ],
@@ -3122,6 +3137,278 @@
               "path": ["api", "v1", "daily-progress", "{{dailyProgressId}}"]
             },
             "description": "Deletes a DailyProgress record owned by the authenticated user (or ADMIN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "13. Subscription & Billing (Stripe)",
+      "description": "Stripe-powered Subscription Plans (Admin creates/updates/soft-deletes synced with Stripe Products & Prices), User checkout with frontend PaymentMethod ID (`STRIPE_PUBLISHED_KEY`), Trial/Access summary, Subscription cancellation, PaymentHistory, and Stripe Webhook listener.",
+      "item": [
+        {
+          "name": "Get Stripe Publishable Config",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/config",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "config"]
+            },
+            "description": "Returns public Stripe configuration (`publishableKey`, `isStripeConfigured`, `isWebhookConfigured`) for initializing Stripe SDK on the client."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Create Subscription Plan (DB + Stripe)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.id) {",
+                  "  pm.collectionVariables.set('subscriptionPlanId', res.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pro Monthly\",\n  \"tier\": \"PRO\",\n  \"description\": \"Full access to GoalShare analytics, unlimited goals, and up to 50 clients.\",\n  \"priceCents\": 1999,\n  \"currency\": \"USD\",\n  \"interval\": \"month\",\n  \"features\": [\n    \"Unlimited Goals\",\n    \"Reports & Analytics\",\n    \"Client Timer & Meetings\"\n  ],\n  \"maxClients\": 50,\n  \"isActive\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription"]
+            },
+            "description": "Admin only (`createIntoDb`): creates a SubscriptionPlan in PostgreSQL AND creates the corresponding Product + recurring Price in Stripe (`stripePriceId`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Subscription Plans",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription?page=1&limit=10&sortBy=priceCents&sortOrder=asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "sortBy", "value": "priceCents" },
+                { "key": "sortOrder", "value": "asc" },
+                { "key": "searchTerm", "value": "", "disabled": true },
+                { "key": "tier", "value": "PRO", "disabled": true },
+                { "key": "interval", "value": "month", "disabled": true },
+                { "key": "isActive", "value": "true", "disabled": true },
+                { "key": "includeInactive", "value": "true", "disabled": true }
+              ]
+            },
+            "description": "Lists SubscriptionPlans (`getAllSubscription`). Non-admin users see `isActive: true` plans only; Admin callers can inspect soft-deleted plans too."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Subscription Plan by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/{{subscriptionPlanId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "{{subscriptionPlanId}}"]
+            },
+            "description": "Retrieves a single SubscriptionPlan by UUID (`getSubscriptionByIdFromDB`). Inactive plans return 404 for non-admins."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Update Subscription Plan (DB + Stripe)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Pro Monthly Updated\",\n  \"priceCents\": 2499,\n  \"maxClients\": 100\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/{{subscriptionPlanId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "{{subscriptionPlanId}}"]
+            },
+            "description": "Admin only (`updateIntoDb`): updates Product metadata in Stripe and rotates Stripe Price (creates new Price + archives old Price) when priceCents, currency, or interval changes."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin - Soft Delete Subscription Plan (DB + Archive Stripe)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{adminAccessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/{{subscriptionPlanId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "{{subscriptionPlanId}}"]
+            },
+            "description": "Admin only (`deleteIntoDb`): soft-deletes SubscriptionPlan (`isActive: false` in PostgreSQL) and deactivates/archives the Stripe Price and Product (`active: false`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Assign Subscription to User (Purchase / Upgrade)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res?.data?.subscription?.id) {",
+                  "  pm.collectionVariables.set('userSubscriptionId', res.data.subscription.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{subscriptionPlanId}}\",\n  \"paymentMethodId\": \"{{paymentMethodId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/assign",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "assign"]
+            },
+            "description": "Subscribes or switches the current user's plan (`assignSubscriptionToUser`) using a frontend Stripe `paymentMethodId` created with `STRIPE_PUBLISHED_KEY` (use `pm_card_visa` in Stripe Test Mode). Returns `requiresAction` + `clientSecret` if 3DS is required."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Subscription & Trial Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "me"]
+            },
+            "description": "Returns current user's `UserSubscription`, recent `payments`, 90-day `trial` countdown, and computed `access` flags (`getUserSubscription`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Cancel My Subscription",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"immediate\": false\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "me"]
+            },
+            "description": "Cancels current user's subscription (`deleteMySubscription`). Set `immediate: false` for period-end cancellation (`cancel_at_period_end: true`) or `immediate: true` to cancel on Stripe right away."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Payment History",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/me/payments?page=1&limit=10&sortOrder=desc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "me", "payments"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" },
+                { "key": "sortOrder", "value": "desc" },
+                { "key": "status", "value": "SUCCEEDED", "disabled": true }
+              ]
+            },
+            "description": "Returns paginated Stripe `PaymentHistory` transactions for the current user."
+          },
+          "response": []
+        },
+        {
+          "name": "Stripe Webhook Receiver (@Public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "stripe-signature", "value": "t=1700000000,v1=replace_with_stripe_cli_signature" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"evt_example\",\n  \"object\": \"event\",\n  \"type\": \"invoice.payment_succeeded\",\n  \"data\": {\n    \"object\": {}\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/subscription/webhook",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "subscription", "webhook"]
+            },
+            "description": "Public Stripe Webhook endpoint verified via `stripe-signature` + `STRIPE_WEBHOOK`. Test locally with Stripe CLI: `stripe listen --forward-to http://localhost:3000/api/v1/subscription/webhook`."
           },
           "response": []
         }
