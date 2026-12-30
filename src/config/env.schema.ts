@@ -57,6 +57,22 @@ export const envSchema = z.object({
     .min(1, 'NEON_REALTIME_SECRET is required'),
   NEON_BRANCH: z.string().optional(),
   NEON_BRANCH_ID: z.string().optional(),
+  PG_BOSS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+  PG_BOSS_SCHEMA: z.string().min(1).default('pgboss'),
+  PG_BOSS_POLL_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(60).default(2),
+  MAIL_FROM: z.string().min(1).default('GoalShare <no-reply@goalshare.app>'),
+  OWN_MAIL: z.string().trim().email().optional(),
+  OWN_MAIL_PASS: z.string().min(1).optional(),
+  SMTP_HOST: z.string().trim().min(1).default('smtp.gmail.com'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  RESEND_API_KEY: z.string().min(1).optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -21,6 +21,13 @@ describe('envSchema', () => {
       CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:5173'],
       JWT_EXPIRES_IN: '15m',
       JWT_REFRESH_EXPIRES_IN: '7d',
+      PG_BOSS_ENABLED: true,
+      PG_BOSS_SCHEMA: 'pgboss',
+      PG_BOSS_POLL_INTERVAL_SECONDS: 2,
+      MAIL_FROM: 'GoalShare <no-reply@goalshare.app>',
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
       ...validBase,
     });
   });

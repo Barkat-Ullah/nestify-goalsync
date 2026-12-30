@@ -24,9 +24,21 @@ enum UserStatus {
   BLOCKED
 }
 
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum OtpPurpose {
   EMAIL_VERIFICATION
   PASSWORD_RESET
+}
+
+enum OtpDeliveryStatus {
+  QUEUED
+  SENT
+  FAILED
 }
 
 enum GoalType {
@@ -123,23 +135,32 @@ enum NotificationType {
 // ============================================================================
 
 model User {
-  id                  String     @id @default(uuid()) @db.Uuid
-  email               String     @unique
-  passwordHash        String     @map("password_hash")
-  fullName            String     @map("full_name")
+  id                  String         @id @default(uuid()) @db.Uuid
+  email               String         @unique
+  passwordHash        String         @map("password_hash")
+  fullName            String         @map("full_name")
   bio                 String?
   industry            String?
-  avatarUrl           String?    @map("avatar_url")
-  coverImageUrl       String?    @map("cover_image_url")
-  role                Role       @default(USER)
-  status              UserStatus @default(ACTIVE)
-  isEmailVerified     Boolean    @default(false) @map("is_email_verified")
-  onboardingCompleted Boolean    @default(false) @map("onboarding_completed")
-  fcmToken            String?    @map("fcm_token")
+  businessType        String?        @map("business_type")
+  profession          String?
+  city                String?
+  fullAddress         String?        @map("full_address")
+  phone               String?
+  avatarUrl           String?        @map("avatar_url")
+  coverImageUrl       String?        @map("cover_image_url")
+  role                Role           @default(USER)
+  status              UserStatus     @default(ACTIVE)
+  approvalStatus      ApprovalStatus @default(PENDING) @map("approval_status")
+  isApproved          Boolean        @default(false) @map("is_approved")
+  approvedAt          DateTime?      @map("approved_at")
+  approvedById        String?        @map("approved_by_id") @db.Uuid
+  isEmailVerified     Boolean        @default(false) @map("is_email_verified")
+  onboardingCompleted Boolean        @default(false) @map("onboarding_completed")
+  fcmToken            String?        @map("fcm_token")
 
-  // Free 3-month trial tracking
-  trialStartsAt DateTime  @default(now()) @map("trial_starts_at")
-  trialEndsAt   DateTime  @map("trial_ends_at")
+  // Free 3-month trial tracking (activated when admin approves the user)
+  trialStartsAt DateTime? @map("trial_starts_at")
+  trialEndsAt   DateTime? @map("trial_ends_at")
 
   // Streak & presence tracking
   currentStreak   Int       @default(0) @map("current_streak")
@@ -148,8 +169,9 @@ model User {
   isOnline        Boolean   @default(false) @map("is_online")
   lastSeenAt      DateTime? @map("last_seen_at")
 
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
 
   // Relations
   sessions                 UserSession[]
@@ -173,6 +195,8 @@ model User {
 
   @@index([role])
   @@index([status])
+  @@index([approvalStatus])
+  @@index([deletedAt])
   @@index([trialEndsAt])
   @@map("users")
 }
@@ -197,19 +221,24 @@ model UserSession {
 }
 
 model OtpVerification {
-  id         String     @id @default(uuid()) @db.Uuid
-  userId     String     @map("user_id") @db.Uuid
-  email      String
-  codeHash   String     @map("code_hash")
-  purpose    OtpPurpose
-  expiresAt  DateTime   @map("expires_at")
-  consumedAt DateTime?  @map("consumed_at")
-  createdAt  DateTime   @default(now()) @map("created_at")
+  id             String            @id @default(uuid()) @db.Uuid
+  userId         String            @map("user_id") @db.Uuid
+  email          String
+  codeHash       String            @map("code_hash")
+  purpose        OtpPurpose
+  deliveryStatus OtpDeliveryStatus @default(QUEUED) @map("delivery_status")
+  jobId          String?           @map("job_id")
+  sentAt         DateTime?         @map("sent_at")
+  deliveryError  String?           @map("delivery_error")
+  expiresAt      DateTime          @map("expires_at")
+  consumedAt     DateTime?         @map("consumed_at")
+  createdAt      DateTime          @default(now()) @map("created_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose])
   @@index([email, purpose])
+  @@index([deliveryStatus])
   @@map("otp_verifications")
 }
 

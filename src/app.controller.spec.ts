@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaService } from './prisma/prisma.service.js';
+import { PgBossService } from './queue/pg-boss.service.js';
 import { RealtimeService } from './realtime/realtime.service.js';
 
 describe('AppController', () => {
@@ -23,6 +24,12 @@ describe('AppController', () => {
             getDatabaseName: vi.fn().mockReturnValue('neondb'),
           },
         },
+        {
+          provide: PgBossService,
+          useValue: {
+            isHealthy: vi.fn().mockReturnValue(true),
+          },
+        },
       ],
     }).compile();
 
@@ -36,12 +43,13 @@ describe('AppController', () => {
   });
 
   describe('health', () => {
-    it('should report postgres and realtime status', async () => {
+    it('should report postgres, realtime, and queue status', async () => {
       await expect(appController.getHealth()).resolves.toEqual({
         status: 'ok',
         services: {
           postgres: 'up',
           realtime: 'up',
+          queue: 'up',
         },
         database: 'neondb',
       });

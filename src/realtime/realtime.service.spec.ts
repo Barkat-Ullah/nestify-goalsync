@@ -24,6 +24,13 @@ describe('RealtimeService', () => {
             'postgresql://neondb_owner:secret@ep-demo-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require',
           NEON_REALTIME_URL: 'https://realtime.example.neon.tech',
           NEON_REALTIME_SECRET: syntheticSecret,
+          PG_BOSS_ENABLED: false,
+          PG_BOSS_SCHEMA: 'pgboss',
+          PG_BOSS_POLL_INTERVAL_SECONDS: 2,
+          MAIL_FROM: 'GoalShare <no-reply@goalshare.app>',
+          SMTP_HOST: 'smtp.gmail.com',
+          SMTP_PORT: 587,
+          SMTP_SECURE: false,
         };
         return values[key];
       }),

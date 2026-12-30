@@ -1,0 +1,844 @@
+{
+  "info": {
+    "_postman_id": "b7c4e912-3d58-4a61-9f8e-4c1b7d8e2026",
+    "name": "GoalShare Backend API (v1)",
+    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000",
+      "type": "string"
+    },
+    {
+      "key": "apiPrefix",
+      "value": "/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "goalsync-dev-api-key-change-in-production",
+      "type": "string"
+    },
+    {
+      "key": "apiAccessToken",
+      "value": "goalsync-dev-api-access-token-change-in-production",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "your-temp-email@example.com",
+      "type": "string"
+    },
+    {
+      "key": "userPassword",
+      "value": "Password@123",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. System & Health",
+      "description": "Server status and dependency health endpoints (PostgreSQL, Neon Realtime, pg-boss Queue).",
+      "item": [
+        {
+          "name": "Root Welcome",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1"]
+            },
+            "description": "Basic server availability check."
+          },
+          "response": []
+        },
+        {
+          "name": "Health Check (Postgres, Realtime, pg-boss Queue)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "health"]
+            },
+            "description": "Checks PostgreSQL, Neon Realtime, and pg-boss background queue worker status."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02. Auth",
+      "description": "Authentication, OTP verification (queued asynchronously via pg-boss), password recovery, token rotation, and logout.",
+      "item": [
+        {
+          "name": "Register with OTP",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": []
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.user?.id) {",
+                  "  pm.collectionVariables.set('targetUserId', json.data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"John Doe\",\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            },
+            "description": "Registers a new user with `isApproved: false`, `approvalStatus: PENDING`, and no active trial yet. Enqueues a 5-digit OTP email in pg-boss and returns immediately with `otpJobId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify Email with OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "}",
+                  "if (json?.data?.refreshToken) {",
+                  "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"otp\": \"12345\",\n  \"deviceName\": \"Postman\",\n  \"deviceType\": \"web\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/verify-email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "verify-email"]
+            },
+            "description": "Verifies the 5-digit OTP sent to your email. Replace `12345` with the OTP you received. Returns `isApproved`, `approvalStatus`, `requiresApproval`, and session tokens."
+          },
+          "response": []
+        },
+        {
+          "name": "Resend Verification OTP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/resend-verification",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "resend-verification"]
+            },
+            "description": "Queues a fresh 5-digit verification OTP via pg-boss (60-second cooldown between resends)."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "const data = json?.data;",
+                  "if (data?.accessToken) {",
+                  "  if (data?.user?.role === 'ADMIN') {",
+                  "    pm.collectionVariables.set('adminAccessToken', data.accessToken);",
+                  "  } else {",
+                  "    pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "  }",
+                  "}",
+                  "if (data?.refreshToken) {",
+                  "  pm.collectionVariables.set('refreshToken', data.refreshToken);",
+                  "}",
+                  "if (data?.user?.id && data?.user?.role !== 'ADMIN') {",
+                  "  pm.collectionVariables.set('targetUserId', data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"{{userPassword}}\",\n  \"deviceName\": \"Postman\",\n  \"deviceType\": \"web\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Logs in a user. Returns boolean `isApproved`, `approvalStatus`, and `requiresApproval` so the frontend knows whether to route to Waiting for Approval or the Main Dashboard. If email is unverified, automatically queues a new OTP and returns `requiresVerification: true`. Automatically stores `accessToken` (or `adminAccessToken` if ADMIN) and `refreshToken`."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.accessToken) {",
+                  "  pm.collectionVariables.set('accessToken', json.data.accessToken);",
+                  "}",
+                  "if (json?.data?.refreshToken) {",
+                  "  pm.collectionVariables.set('refreshToken', json.data.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/refresh-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "refresh-token"]
+            },
+            "description": "Rotates refresh token and issues a new access + refresh token pair (also supports HttpOnly `refreshToken` cookie with empty body)."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{userPassword}}\",\n  \"newPassword\": \"NewPassword@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "change-password"]
+            },
+            "description": "Changes password for the currently logged-in user and revokes all other active sessions."
+          },
+          "response": []
+        },
+        {
+          "name": "Forget Password (Send Reset OTP)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/forget-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "forget-password"]
+            },
+            "description": "Queues a 5-digit password reset OTP via pg-boss."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify Forgot Password OTP",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.resetToken) {",
+                  "  pm.collectionVariables.set('resetToken', json.data.resetToken);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"otp\": \"12345\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/verify-forgot-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "verify-forgot-otp"]
+            },
+            "description": "Verifies the 5-digit password reset OTP and returns a short-lived `resetToken` (auto-saved to `{{resetToken}}`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resetToken\": \"{{resetToken}}\",\n  \"newPassword\": \"ResetPassword@123\",\n  \"confirmPassword\": \"ResetPassword@123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reset-password"]
+            },
+            "description": "Sets a new password using the `resetToken` returned from Verify Forgot Password OTP and revokes all active sessions."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            },
+            "description": "Revokes the current session, clears HttpOnly auth cookies, and sets `isOnline: false`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03. User (Profile)",
+      "description": "Authenticated user profile endpoints (`@Protected()`).",
+      "item": [
+        {
+          "name": "Get My Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "me"]
+            },
+            "description": "Returns the authenticated user's full profile, subscription, and counts."
+          },
+          "response": []
+        },
+        {
+          "name": "Update My Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"John Doe\",\n  \"bio\": \"Tracking daily business goals with GoalShare\",\n  \"industry\": \"Sales\",\n  \"businessType\": \"Real Estate\",\n  \"profession\": \"Sales Consultant\",\n  \"city\": \"Dhaka\",\n  \"fullAddress\": \"House 12, Road 5, Dhanmondi, Dhaka\",\n  \"phone\": \"+8801700000000\",\n  \"onboardingCompleted\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "me"]
+            },
+            "description": "Updates the authenticated user's profile and onboarding fields. At least one field must be provided."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile Image (Avatar / Cover)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"avatarUrl\": \"https://cdn.example.com/avatars/john-doe.png\",\n  \"coverImageUrl\": \"https://cdn.example.com/covers/john-doe-cover.png\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/me/avatar",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "me", "avatar"]
+            },
+            "description": "Updates `avatarUrl` and/or `coverImageUrl` for the authenticated user. Accepts `https://`, `http://`, `/uploads/...`, or `/images/...` URLs (or `null` to clear)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Details by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}"]
+            },
+            "description": "Returns detailed public/profile information for a user by UUID."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04. User (Admin)",
+      "description": "Admin-only user management endpoints (`@Protected(Role.ADMIN)`). Uses `{{adminAccessToken}}`.",
+      "item": [
+        {
+          "name": "Get All Users (Paginated)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE",
+                  "description": "ACTIVE | INACTIVE | SUSPENDED | BLOCKED",
+                  "disabled": true
+                },
+                {
+                  "key": "approvalStatus",
+                  "value": "PENDING",
+                  "description": "PENDING | APPROVED | REJECTED",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "USER",
+                  "description": "USER | ADMIN",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated list of all non-deleted users with optional filters."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Unapproved Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/unapproved?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "unapproved"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated queue of users waiting for admin approval (`approvalStatus: PENDING`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Approval (Approve / Reject)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approvalStatus\": \"APPROVED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}/approval",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}", "approval"]
+            },
+            "description": "Approves or rejects a user (`PENDING` | `APPROVED` | `REJECTED`). Setting `APPROVED` sets `isApproved: true`, records `approvedAt`/`approvedById`, and activates the 90-day free trial."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}", "status"]
+            },
+            "description": "Updates user status (`ACTIVE` | `INACTIVE` | `SUSPENDED` | `BLOCKED`). Suspending or blocking immediately revokes all active user sessions."
+          },
+          "response": []
+        },
+        {
+          "name": "Update User by Admin",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"John Doe\",\n  \"city\": \"Dhaka\",\n  \"role\": \"USER\",\n  \"status\": \"ACTIVE\",\n  \"approvalStatus\": \"APPROVED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}"]
+            },
+            "description": "Admin full update for any user field (`fullName`, `email`, `bio`, `industry`, `businessType`, `profession`, `city`, `fullAddress`, `phone`, `role`, `status`, `approvalStatus`, `onboardingCompleted`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Soft Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}/soft",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}", "soft"]
+            },
+            "description": "Soft-deletes the target user (`deletedAt` set, `status: INACTIVE`, all sessions revoked)."
+          },
+          "response": []
+        },
+        {
+          "name": "Hard Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/user/{{targetUserId}}/hard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "user", "{{targetUserId}}", "hard"]
+            },
+            "description": "Permanently deletes the target user and cascading records from PostgreSQL."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

@@ -20,6 +20,7 @@ import {
 import type { EnvConfig } from './../src/config/env.schema.js';
 import { Role } from './../src/generated/prisma/client.js';
 import { PrismaService } from './../src/prisma/prisma.service.js';
+import { PgBossService } from './../src/queue/pg-boss.service.js';
 import { RealtimeService } from './../src/realtime/realtime.service.js';
 
 @Controller('protected-probe')
@@ -68,6 +69,13 @@ describe('AppController (e2e)', () => {
           },
         }),
       })
+      .overrideProvider(PgBossService)
+      .useValue({
+        onModuleInit: vi.fn(),
+        onModuleDestroy: vi.fn(),
+        isHealthy: vi.fn().mockReturnValue(true),
+        enqueueOtpEmail: vi.fn().mockResolvedValue('mock-job-id'),
+      })
       .compile();
 
     const config =
@@ -111,6 +119,7 @@ describe('AppController (e2e)', () => {
           services: {
             postgres: 'up',
             realtime: 'up',
+            queue: 'up',
           },
           database: 'neondb',
         },

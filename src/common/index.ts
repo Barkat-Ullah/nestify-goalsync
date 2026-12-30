@@ -21,6 +21,16 @@ export type {
 } from './interfaces/auth.interface.js';
 export { safeCompareStrings } from './utils/crypto.util.js';
 export {
+  emailSender,
+  type EmailSenderConfig,
+} from './utils/email-sender.util.js';
+export {
+  generateNumericOtp,
+  hashPassword,
+  sha256Hex,
+  verifyPassword,
+} from './utils/password.util.js';
+export {
   createPaginatedResult,
   createPaginationMeta,
 } from './utils/pagination.util.js';
