@@ -10,6 +10,14 @@ import { UserModule } from './modules/user/user.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { QueueModule } from './queue/queue.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { UploadModule } from './shared/upload/upload.module.js';
+import { VissonModule } from './modules/visson/visson.module.js';
+import { TestModule } from './modules/test/test.module.js';
+import { GlobalMyWhyModule } from './modules/global-my-why/global-my-why.module.js';
+import { GlobalAffirmationModule } from './modules/global-affirmation/global-affirmation.module.js';
+import { ClientModule } from './modules/client/client.module.js';
+import { MeetingModule } from './modules/meeting/meeting.module.js';
+import { GoalModule } from './modules/goal/goal.module.js';
 
 @Module({
   imports: [
@@ -22,9 +30,17 @@ import { RealtimeModule } from './realtime/realtime.module.js';
     PrismaModule,
     MailModule,
     QueueModule,
+    UploadModule,
     RealtimeModule,
     AuthModule,
     UserModule,
+    VissonModule,
+    TestModule,
+    GlobalMyWhyModule,
+    GlobalAffirmationModule,
+    ClientModule,
+    MeetingModule,
+    GoalModule,
   ],
   controllers: [AppController],
   providers: [AppService],

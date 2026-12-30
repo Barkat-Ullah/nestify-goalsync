@@ -73,6 +73,10 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   RESEND_API_KEY: z.string().min(1).optional(),
+  CLOUDINARY_CLOUD_NAME: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_KEY: z.string().trim().min(1).optional(),
+  CLOUDINARY_API_SECRET: z.string().trim().min(1).optional(),
+  CLOUDINARY_URL: z.string().trim().min(1).optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;

@@ -36,5 +36,12 @@ Import [`GoalShare-API.postman_collection.json`](./GoalShare-API.postman_collect
 - `02. Auth` — 10 endpoints (`register`, `verify-email`, `resend-verification`, `login`, `refresh-token`, `change-password`, `forget-password`, `verify-forgot-otp`, `reset-password`, `logout`)
 - `03. User (Profile)` — 4 endpoints (`me`, `update me`, `me/avatar`, `user/:id`)
 - `04. User (Admin)` — 7 endpoints (`list`, `unapproved`, `approval`, `status`, `update`, `soft delete`, `hard delete`)
+- `05. Vision Board & Mission` — 8 endpoints (Vision Board Cloudinary upload CRUD + Vision & Mission Statement CRUD; supports `searchTerm`, `sortBy`, `sortOrder`, `createdAt`, `targetYear`)
+- `06. Test` — 5 endpoints (Test CRUD with `searchTerm`/`sortBy`/`sortOrder`/pagination; `@Protected()` reads, `@Protected(Role.ADMIN)` writes)
+- `07. Global My Why` — 6 endpoints (Owner-scoped CRUD + `/my` with `searchTerm`/`sortBy`/`sortOrder`/`createdAt`/pagination; `@Protected()`)
+- `08. Global Affirmation` — 6 endpoints (Owner-scoped CRUD + `/my` with `searchTerm`/`sortBy`/`sortOrder`/`createdAt`/pagination; `@Protected()`)
+- `09. Goal & Milestones` — 18 endpoints (Goal CRUD, Mission summary, status, break timer, start/end day, nested milestones CRUD/toggle, and nested goal clients; `@Protected()`)
+- `10. Client` — 9 endpoints (Client CRUD, `/my`, `/goal/:goalId`, session `time-spent` timer, `status` with Goal progress sync; `@Protected()`)
+- `11. Meeting` — 8 endpoints (Client meeting logs, `/my`, `/client/:clientId`, `status` + outcome/action items; `@Protected()`)
 
 > Every time a new NestJS module is added under `src/modules/`, update `docs/GoalShare-API.postman_collection.json` and this file.

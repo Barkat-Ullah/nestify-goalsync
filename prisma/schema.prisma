@@ -46,6 +46,19 @@ enum GoalType {
   LONG_TERM
 }
 
+enum GoalFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+enum GoalPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 enum GoalCategory {
   CAREER
   HEALTH
@@ -67,6 +80,8 @@ enum ClientStatus {
   INACTIVE
   PROSPECT
   CONVERTED
+  IN_PROGRESS
+  COMPLETED
 }
 
 enum MeetingType {
@@ -134,6 +149,15 @@ enum NotificationType {
 // AUTH & USER MANAGEMENT
 // ============================================================================
 
+model Test {
+  id      String  @id @default(uuid()) @db.Uuid
+  name    String
+  email   String  @unique
+  age     Int
+  address String?
+}
+
+
 model User {
   id                  String         @id @default(uuid()) @db.Uuid
   email               String         @unique
@@ -177,6 +201,7 @@ model User {
   sessions                 UserSession[]
   otpVerifications         OtpVerification[]
   visionMission            VisionMission?
+  visionBoards             VisionBoard[]
   globalMyWhys             GlobalMyWhy[]
   globalAffirmations       GlobalAffirmation[]
   goals                    Goal[]
@@ -260,6 +285,25 @@ model VisionMission {
   @@map("vision_missions")
 }
 
+model VisionBoard {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  title         String
+  description   String?
+  imageUrl      String    @map("image_url")
+  imagePublicId String?   @map("image_public_id")
+  targetYear    Int       @map("target_year")
+  targetDate    DateTime? @map("target_date") @db.Date
+  createdAt     DateTime  @default(now()) @map("created_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, targetYear])
+  @@index([userId, createdAt])
+  @@map("vision_boards")
+}
+
 model GlobalMyWhy {
   id        String   @id @default(uuid()) @db.Uuid
   text      String
@@ -291,27 +335,36 @@ model GlobalAffirmation {
 // ============================================================================
 
 model Goal {
-  id                 String       @id @default(uuid()) @db.Uuid
-  userId             String       @map("user_id") @db.Uuid
+  id                 String        @id @default(uuid()) @db.Uuid
+  userId             String        @map("user_id") @db.Uuid
   title              String
   description        String?
-  type               GoalType     @default(SHORT_TERM)
-  category           GoalCategory @default(CAREER)
-  customCategory     String?      @map("custom_category")
-  status             GoalStatus   @default(NOT_STARTED)
-  targetDate         DateTime?    @map("target_date") @db.Date
-  progressPercentage Int          @default(0) @map("progress_percentage")
-  isPublic           Boolean      @default(false) @map("is_public")
-  alignedToVision    Boolean      @default(true) @map("aligned_to_vision")
-  completedAt        DateTime?    @map("completed_at")
-  createdAt          DateTime     @default(now()) @map("created_at")
-  updatedAt          DateTime     @updatedAt @map("updated_at")
+  type               GoalType      @default(SHORT_TERM)
+  frequency          GoalFrequency @default(DAILY)
+  priority           GoalPriority  @default(MEDIUM)
+  category           GoalCategory  @default(CAREER)
+  customCategory     String?       @map("custom_category")
+  status             GoalStatus    @default(NOT_STARTED)
+  clientTarget       Int           @default(0) @map("client_target")
+  breakTimeSeconds   Int           @default(0) @map("break_time_seconds")
+  dayStartedAt       DateTime?     @map("day_started_at")
+  dayEndedAt         DateTime?     @map("day_ended_at")
+  targetDate         DateTime?     @map("target_date") @db.Date
+  progressPercentage Int           @default(0) @map("progress_percentage")
+  isPublic           Boolean       @default(false) @map("is_public")
+  alignedToVision    Boolean       @default(true) @map("aligned_to_vision")
+  completedAt        DateTime?     @map("completed_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
 
   user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clients    Client[]
   milestones GoalMilestone[]
   checkIns   GoalCheckIn[]
 
   @@index([userId, status])
+  @@index([userId, frequency])
+  @@index([userId, priority])
   @@index([userId, category])
   @@index([targetDate])
   @@map("goals")
@@ -339,23 +392,28 @@ model GoalMilestone {
 // ============================================================================
 
 model Client {
-  id        String       @id @default(uuid()) @db.Uuid
-  userId    String       @map("user_id") @db.Uuid
-  fullName  String       @map("full_name")
-  email     String?
-  phone     String?
-  company   String?
-  notes     String?
-  tags      String[]     @default([])
-  status    ClientStatus @default(PROSPECT)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  id               String       @id @default(uuid()) @db.Uuid
+  userId           String       @map("user_id") @db.Uuid
+  goalId           String?      @map("goal_id") @db.Uuid
+  fullName         String       @map("full_name")
+  email            String?
+  phone            String?
+  company          String?
+  notes            String?
+  tags             String[]     @default([])
+  status           ClientStatus @default(PROSPECT)
+  timeSpentSeconds Int          @default(0) @map("time_spent_seconds")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  goal     Goal?     @relation(fields: [goalId], references: [id], onDelete: SetNull)
   meetings Meeting[]
 
   @@index([userId, status])
   @@index([userId, fullName])
+  @@index([goalId])
+  @@index([userId, goalId])
   @@map("clients")
 }
 

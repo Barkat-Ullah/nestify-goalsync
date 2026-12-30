@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b7c4e912-3d58-4a61-9f8e-4c1b7d8e2026",
     "name": "GoalShare Backend API (v1)",
-    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
+    "description": "Official Postman Collection for the GoalShare NestJS 12 Backend.\n\nModules included:\n- System & Health\n- Auth (Register, Verify OTP, Resend OTP, Login, Refresh Token, Change Password, Forget Password, Verify Forgot OTP, Reset Password, Logout)\n- User Profile (My Profile, Update Profile, Update Avatar/Cover, Get User Details)\n- User Admin (List Users, Unapproved Queue, Approve/Reject User, Update Status, Update User, Soft Delete, Hard Delete)\n- Vision Board & Mission (Cloudinary Image Upload CRUD + Vision/Mission Statement CRUD)\n- Test (Authenticated Read + Admin Write CRUD)\n- Global My Why (Owner-scoped CRUD + /my)\n- Global Affirmation (Owner-scoped CRUD + /my)\n- Goal & Milestones (CRUD, Status, Break Timer, Start/End Day, Summary, Milestones, Goal Clients)\n- Client (CRUD, Goal Clients, Session Time Spent Timer, Status)\n- Meeting (Client Meeting Logs, Client Filter, Status & Outcome)\n\nSetup:\n1. Set `apiKey` and `apiAccessToken` in Collection Variables to match your `.env` values.\n2. Replace `userEmail` with your temp email address.\n3. Run Register -> check OTP -> Verify Email -> Login.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -58,6 +58,46 @@
     },
     {
       "key": "targetUserId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "visionBoardId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "testId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "globalMyWhyId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "globalAffirmationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "goalId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "milestoneId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clientId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meetingId",
       "value": "",
       "type": "string"
     }
@@ -835,6 +875,1927 @@
               "path": ["api", "v1", "user", "{{targetUserId}}", "hard"]
             },
             "description": "Permanently deletes the target user and cascading records from PostgreSQL."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05. Vision Board & Mission",
+      "description": "Vision Board photo CRUD with Cloudinary upload (`multipart/form-data`) and user Vision & Mission Statement CRUD (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Vision Board (Upload Image to Cloudinary)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.item?.id) {",
+                  "  pm.collectionVariables.set('visionBoardId', json.data.item.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "description": "Single image file (JPG/PNG/WEBP/HEIC, max 10MB). For multiple files, use key `images`."
+                },
+                {
+                  "key": "title",
+                  "value": "Dream Home 2027",
+                  "type": "text",
+                  "description": "Optional. Defaults to uploaded filename if omitted."
+                },
+                {
+                  "key": "description",
+                  "value": "Modern house by the lake",
+                  "type": "text"
+                },
+                {
+                  "key": "targetDate",
+                  "value": "2027-12-31",
+                  "type": "text",
+                  "description": "Optional YYYY-MM-DD date; targetYear is auto-extracted if omitted."
+                },
+                {
+                  "key": "targetYear",
+                  "value": "2027",
+                  "type": "text",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson"]
+            },
+            "description": "Uploads single (`image`) or multiple (`images`, up to 15) photos to Cloudinary under `goalshare/vision-boards/<userId>` and creates VisionBoard records for the logged-in user."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Vision Boards (Paginated + Year Filter)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "year",
+                  "value": "2027",
+                  "disabled": true
+                },
+                {
+                  "key": "targetYear",
+                  "value": "2027",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "id | userId | title | targetYear | targetDate | createdAt | updatedAt",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                },
+                {
+                  "key": "createdAt",
+                  "value": "2026-12",
+                  "description": "YYYY-MM or YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated Vision Board items for the logged-in user along with `availableYears` for filtering (supports `searchTerm`, `sortBy`, `sortOrder`, `createdAt`, `targetYear`, and legacy `search`/`year`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Vision Board by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/{{visionBoardId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "{{visionBoardId}}"]
+            },
+            "description": "Returns a single Vision Board item by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Vision Board (Metadata & Optional New Image)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true,
+                  "description": "Enable and attach a file to replace the existing Cloudinary image (old image is automatically deleted)."
+                },
+                {
+                  "key": "title",
+                  "value": "Updated Dream Home",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "Updated vision description",
+                  "type": "text"
+                },
+                {
+                  "key": "targetDate",
+                  "value": "2028-06-30",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/{{visionBoardId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "{{visionBoardId}}"]
+            },
+            "description": "Updates Vision Board title/description/date/year and optionally replaces its Cloudinary image."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Vision Board",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/{{visionBoardId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "{{visionBoardId}}"]
+            },
+            "description": "Deletes the Vision Board record and removes the associated image from Cloudinary."
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert My Vision & Mission Statement",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"visionStatement\": \"Build a thriving sales career while maintaining balance and freedom.\",\n  \"missionStatement\": \"Show up daily, serve every client with integrity, and track every milestone.\",\n  \"inspirationalQuote\": \"Small daily improvements lead to stunning results.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/statement/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "statement", "me"]
+            },
+            "description": "Creates or updates the logged-in user's Vision & Mission statement (`vision_missions` table)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Vision & Mission Statement",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/statement/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "statement", "me"]
+            },
+            "description": "Returns the logged-in user's Vision & Mission statement."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete My Vision & Mission Statement",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/visson/statement/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "visson", "statement", "me"]
+            },
+            "description": "Deletes the logged-in user's Vision & Mission statement."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06. Test",
+      "description": "Test model CRUD endpoints (`@Protected()` for reads via `{{accessToken}}`, `@Protected(Role.ADMIN)` for writes via `{{adminAccessToken}}`).",
+      "item": [
+        {
+          "name": "Create Test",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('testId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"age\": 25,\n  \"address\": \"Dhaka, Bangladesh\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "test"]
+            },
+            "description": "Creates a new Test record (ADMIN only). Automatically saves `testId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Tests (Paginated + Search/Sort)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "test"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "id",
+                  "description": "id | name | email | age | address",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated Test records with optional `searchTerm`, `sortBy`, and `sortOrder`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Test by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test/{{testId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "test", "{{testId}}"]
+            },
+            "description": "Returns a single Test record by UUID."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Test",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Test User\",\n  \"age\": 26\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test/{{testId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "test", "{{testId}}"]
+            },
+            "description": "Updates a Test record by UUID (ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Test",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminAccessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/test/{{testId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "test", "{{testId}}"]
+            },
+            "description": "Deletes a Test record by UUID (ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07. Global My Why",
+      "description": "Owner-scoped GlobalMyWhy CRUD (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Global My Why",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('globalMyWhyId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"To build financial freedom and create lasting impact for my family.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why"]
+            },
+            "description": "Creates a GlobalMyWhy entry for the authenticated user (`userId` set from `user.sub`). Automatically saves `globalMyWhyId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Global My Whys (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "id | text | userId | createdAt | updatedAt",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                },
+                {
+                  "key": "createdAt",
+                  "value": "2026-12",
+                  "description": "YYYY-MM or YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated GlobalMyWhy items (non-admins see only their own; admins see all)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Global My Whys",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why/my?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why", "my"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "id | text | userId | createdAt | updatedAt",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                },
+                {
+                  "key": "createdAt",
+                  "value": "2026-12",
+                  "description": "YYYY-MM or YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Always returns only the authenticated user's GlobalMyWhy entries."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Global My Why by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why/{{globalMyWhyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why", "{{globalMyWhyId}}"]
+            },
+            "description": "Returns a single GlobalMyWhy entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Global My Why",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Updated: To serve every client with integrity and build generational wealth.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why/{{globalMyWhyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why", "{{globalMyWhyId}}"]
+            },
+            "description": "Updates a GlobalMyWhy entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Global My Why",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-my-why/{{globalMyWhyId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-my-why", "{{globalMyWhyId}}"]
+            },
+            "description": "Deletes a GlobalMyWhy entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "08. Global Affirmation",
+      "description": "Owner-scoped GlobalAffirmation CRUD (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Global Affirmation",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('globalAffirmationId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"I show up with discipline, focus, and gratitude every single day.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation"]
+            },
+            "description": "Creates a GlobalAffirmation entry for the authenticated user (`userId` set from `user.sub`). Automatically saves `globalAffirmationId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Global Affirmations (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "id | text | userId | createdAt | updatedAt",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                },
+                {
+                  "key": "createdAt",
+                  "value": "2026-12",
+                  "description": "YYYY-MM or YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns paginated GlobalAffirmation items (non-admins see only their own; admins see all)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Global Affirmations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation/my?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation", "my"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "searchTerm",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "createdAt",
+                  "description": "id | text | userId | createdAt | updatedAt",
+                  "disabled": true
+                },
+                {
+                  "key": "sortOrder",
+                  "value": "desc",
+                  "description": "asc | desc",
+                  "disabled": true
+                },
+                {
+                  "key": "createdAt",
+                  "value": "2026-12",
+                  "description": "YYYY-MM or YYYY-MM-DD",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Always returns only the authenticated user's GlobalAffirmation entries."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Global Affirmation by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation/{{globalAffirmationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation", "{{globalAffirmationId}}"]
+            },
+            "description": "Returns a single GlobalAffirmation entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Global Affirmation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Updated: Every step I take moves me closer to my vision.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation/{{globalAffirmationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation", "{{globalAffirmationId}}"]
+            },
+            "description": "Updates a GlobalAffirmation entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Global Affirmation",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "{{apiKey}}"
+              },
+              {
+                "key": "x-api-access-token",
+                "value": "Bearer {{apiAccessToken}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/global-affirmation/{{globalAffirmationId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "global-affirmation", "{{globalAffirmationId}}"]
+            },
+            "description": "Deletes a GlobalAffirmation entry by UUID (owner or ADMIN only)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "09. Goal & Milestones",
+      "description": "Goal management, Mission dashboard summary, break timer, start/end day, milestones, and goal-linked clients (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Goal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('goalId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete 8 Client Sessions\",\n  \"description\": \"Provide excellent service to all scheduled clients today.\",\n  \"clientTarget\": 8,\n  \"frequency\": \"DAILY\",\n  \"priority\": \"HIGH\",\n  \"type\": \"SHORT_TERM\",\n  \"category\": \"CAREER\",\n  \"targetDate\": \"2026-12-31\",\n  \"alignedToVision\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal"]
+            },
+            "description": "Creates a Goal for the authenticated user (`user.sub`) and auto-saves `goalId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Mission Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/summary",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "summary"],
+              "query": [
+                {
+                  "key": "frequency",
+                  "value": "DAILY",
+                  "description": "DAILY | WEEKLY | MONTHLY | YEARLY",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Returns Mission top-bar progress stats (total/completed goals, client sessions, client time, break time, completion rate)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Goals (Paginated + Filters)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/my?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "my"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "searchTerm", "value": "", "disabled": true },
+                { "key": "frequency", "value": "DAILY", "description": "DAILY | WEEKLY | MONTHLY | YEARLY", "disabled": true },
+                { "key": "priority", "value": "HIGH", "description": "HIGH | MEDIUM | LOW", "disabled": true },
+                { "key": "status", "value": "IN_PROGRESS", "description": "NOT_STARTED | IN_PROGRESS | COMPLETED | PAUSED", "disabled": true },
+                { "key": "category", "value": "CAREER", "disabled": true },
+                { "key": "type", "value": "SHORT_TERM", "disabled": true },
+                { "key": "createdAt", "value": "2026-12", "disabled": true },
+                { "key": "sortBy", "value": "createdAt", "disabled": true },
+                { "key": "sortOrder", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Always returns only the authenticated user's goals."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Goals (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "frequency", "value": "DAILY", "disabled": true },
+                { "key": "priority", "value": "HIGH", "disabled": true },
+                { "key": "status", "value": "IN_PROGRESS", "disabled": true }
+              ]
+            },
+            "description": "Non-admins see only their own goals; admins see all goals."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Goal Details by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}"]
+            },
+            "description": "Returns Goal Details including milestones, linked clients with timers, and computed `stats`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Goal",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete 10 Client Sessions\",\n  \"clientTarget\": 10,\n  \"priority\": \"MEDIUM\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}"]
+            },
+            "description": "Updates goal metadata (owner or ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Goal Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "status"]
+            },
+            "description": "Updates Goal status (`NOT_STARTED`, `IN_PROGRESS`, `COMPLETED`, `PAUSED`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Goal Break Time Spent",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"increment\",\n  \"seconds\": 600\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/break-time",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "break-time"]
+            },
+            "description": "Tracks break timer on Goal Details (`mode`: `increment` | `set` | `reset`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Start Your Day (Goal)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/start-day",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "start-day"]
+            },
+            "description": "Sets `dayStartedAt` and transitions `NOT_STARTED` goals to `IN_PROGRESS`."
+          },
+          "response": []
+        },
+        {
+          "name": "End Your Day (Goal)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/end-day",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "end-day"]
+            },
+            "description": "Records `dayEndedAt` on the Goal."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Client to Goal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('clientId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"John Doe\",\n  \"phone\": \"+44-020-555-9876\",\n  \"notes\": \"Interested in annual coaching package.\",\n  \"status\": \"IN_PROGRESS\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/clients",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "clients"]
+            },
+            "description": "Creates a Client attached directly to `:goalId` and auto-saves `clientId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Clients by Goal ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/clients?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "clients"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "status", "value": "IN_PROGRESS", "disabled": true },
+                { "key": "searchTerm", "value": "", "disabled": true }
+              ]
+            },
+            "description": "Lists clients linked to `:goalId` along with goal client summary counters."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Milestone to Goal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('milestoneId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete morning outreach batch\",\n  \"dueDate\": \"2026-12-31\",\n  \"sortOrder\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/milestones",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "milestones"]
+            },
+            "description": "Adds a milestone to `:goalId` and auto-saves `milestoneId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Milestones by Goal ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/milestones",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "milestones"]
+            },
+            "description": "Lists milestones for `:goalId` ordered by `sortOrder`."
+          },
+          "response": []
+        },
+        {
+          "name": "Toggle Milestone Completion",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/milestones/{{milestoneId}}/toggle",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "milestones", "{{milestoneId}}", "toggle"]
+            },
+            "description": "Flips `isCompleted` on a milestone and sets/clears `completedAt`."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Milestone",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Complete morning & afternoon outreach batches\",\n  \"isCompleted\": true\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/milestones/{{milestoneId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "milestones", "{{milestoneId}}"]
+            },
+            "description": "Updates milestone fields."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Milestone",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}/milestones/{{milestoneId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}", "milestones", "{{milestoneId}}"]
+            },
+            "description": "Deletes a milestone from `:goalId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Goal",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/goal/{{goalId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "goal", "{{goalId}}"]
+            },
+            "description": "Deletes a Goal owned by the authenticated user (or ADMIN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "10. Client",
+      "description": "Client detail management, session timers (`timeSpentSeconds`), and status pipeline (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Client",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('clientId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Smith\",\n  \"email\": \"jane@example.com\",\n  \"phone\": \"+44-020-555-9876\",\n  \"company\": \"Acme Ltd\",\n  \"notes\": \"Follow-up scheduled for Q1\",\n  \"tags\": [\"vip\", \"q1\"],\n  \"status\": \"IN_PROGRESS\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client"]
+            },
+            "description": "Creates a Client for the authenticated user (optionally include `goalId`) and auto-saves `clientId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Clients (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "searchTerm", "value": "", "disabled": true },
+                { "key": "status", "value": "IN_PROGRESS", "description": "ACTIVE | INACTIVE | PROSPECT | CONVERTED | IN_PROGRESS | COMPLETED", "disabled": true },
+                { "key": "goalId", "value": "{{goalId}}", "disabled": true },
+                { "key": "createdAt", "value": "2026-12", "disabled": true },
+                { "key": "sortBy", "value": "createdAt", "disabled": true },
+                { "key": "sortOrder", "value": "desc", "disabled": true }
+              ]
+            },
+            "description": "Non-admins see only their own clients; admins see all clients."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Clients",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/my?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "my"]
+            },
+            "description": "Always returns only the authenticated user's clients."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Clients by Goal ID (Alias)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/goal/{{goalId}}?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "goal", "{{goalId}}"]
+            },
+            "description": "Returns paginated clients linked to `:goalId` with completion and timer summary."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Client Details by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/{{clientId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "{{clientId}}"]
+            },
+            "description": "Returns Customer Details along with linked Goal summary and recent meetings."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Client",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"+44-020-555-0199\",\n  \"notes\": \"Updated customer notes\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/{{clientId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "{{clientId}}"]
+            },
+            "description": "Updates Client details (owner or ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Client Time Spent",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"increment\",\n  \"seconds\": 600\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/{{clientId}}/time-spent",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "{{clientId}}", "time-spent"]
+            },
+            "description": "Tracks client session timer (`mode`: `increment` | `set` | `reset`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Client Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/{{clientId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "{{clientId}}", "status"]
+            },
+            "description": "Updates Client status and recalculates linked Goal progress percentage when `clientTarget > 0`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Client",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/client/{{clientId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "client", "{{clientId}}"]
+            },
+            "description": "Deletes a Client owned by the authenticated user (or ADMIN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "11. Meeting",
+      "description": "Daily meeting logs per client (`@Protected()`).",
+      "item": [
+        {
+          "name": "Create Meeting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json?.data?.id) {",
+                  "  pm.collectionVariables.set('meetingId', json.data.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"clientId\": \"{{clientId}}\",\n  \"title\": \"Discovery & Goal Alignment Call\",\n  \"scheduledAt\": \"2026-12-31T10:00:00.000Z\",\n  \"durationMinutes\": 30,\n  \"type\": \"VIDEO_CALL\",\n  \"agenda\": \"Discuss Q1 targets and onboarding\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting"]
+            },
+            "description": "Logs a meeting for an owned Client and auto-saves `meetingId`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meetings (Role-Scoped)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "20" },
+                { "key": "searchTerm", "value": "", "disabled": true },
+                { "key": "clientId", "value": "{{clientId}}", "disabled": true },
+                { "key": "type", "value": "VIDEO_CALL", "disabled": true },
+                { "key": "status", "value": "SCHEDULED", "disabled": true },
+                { "key": "scheduledFrom", "value": "2026-12-01T00:00:00.000Z", "disabled": true },
+                { "key": "scheduledTo", "value": "2026-12-31T23:59:59.000Z", "disabled": true }
+              ]
+            },
+            "description": "Non-admins see only their own meetings; admins see all."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Meetings",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/my?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "my"]
+            },
+            "description": "Always returns only the authenticated user's meetings."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meetings by Client ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/client/{{clientId}}?page=1&limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "client", "{{clientId}}"]
+            },
+            "description": "Lists meetings for a specific owned client."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Meeting by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/{{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "{{meetingId}}"]
+            },
+            "description": "Returns full details for a single meeting (owner or ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Meeting",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"durationMinutes\": 45,\n  \"agenda\": \"Extended product walkthrough\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/{{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "{{meetingId}}"]
+            },
+            "description": "Updates meeting details (owner or ADMIN)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Meeting Status",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\",\n  \"outcome\": \"Client committed to annual plan\",\n  \"actionItems\": [\"Send onboarding link\", \"Schedule kickoff\"]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/{{meetingId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "{{meetingId}}", "status"]
+            },
+            "description": "Updates meeting status and logs outcome, follow-up notes, and action items."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Meeting",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "x-api-key", "value": "{{apiKey}}" },
+              { "key": "x-api-access-token", "value": "Bearer {{apiAccessToken}}" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}{{apiPrefix}}/meeting/{{meetingId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "meeting", "{{meetingId}}"]
+            },
+            "description": "Deletes a meeting owned by the authenticated user (or ADMIN)."
           },
           "response": []
         }
